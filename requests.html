@@ -12,6 +12,8 @@ let ITEMS=[],SEL='',FILTER='open',TEAM=false,poll=null,CANFILES=false;
 const SN={new:['Received','اتستلم'],review:['Under review','بنراجعه'],quote:['Price offer ready','عرض السعر جاهز'],work:['In progress','جاري التنفيذ'],done:['Done','خلص'],cancelled:['Cancelled','اتلغى']};
 const stName=s=>t(...(SN[s]||[s,s]));
 const when=s=>{try{return new Date(s).toLocaleString(ar()?'ar-EG':'en-GB',{dateStyle:'medium',timeStyle:'short'})}catch(e){return ''}};
+/* only the owner's own account gets the delete; the server refuses it for anyone else anyway */
+const ownerAcc=()=>!!(ME&&ME.role==='admin');
 async function load(){
   const r=await post(TEAM?'/api/admin/requests':'/api/account/requests',{}),j=await r.json().catch(()=>({}));
   if(r.ok){ITEMS=j.items||[];if(j.canFiles!==undefined)CANFILES=!!j.canFiles}return r.ok;
@@ -31,7 +33,7 @@ function draw(){
 }
 function detail(x){
   const d=x.data||{},files=d.files||[];
-  return '<div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="rst '+x.status+'">'+esc(stName(x.status))+'</span><b style="font-size:1.2rem">'+esc(d.title||L(d.catName)||'')+'</b><small style="opacity:.7">'+esc(L(d.catName))+' · '+esc(when(x.at))+'</small></div>'
+  return '<div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="rst '+x.status+'">'+esc(stName(x.status))+'</span><b style="font-size:1.2rem">'+esc(d.title||L(d.catName)||'')+'</b><small style="opacity:.7">'+esc(L(d.catName))+' · '+esc(when(x.at))+'</small>'+(ownerAcc()?'<button class="btn ghost sm del" type="button" data-qdel="'+esc(x.id)+'" style="margin-inline-start:auto">🗑 '+t('Delete','احذف')+'</button>':'')+'</div>'
    +'<div class="pbar" title="'+(d.progress||0)+'%"><i style="width:'+(d.progress||0)+'%"></i></div><small>'+t('Progress','التقدم')+': <b>'+(d.progress||0)+'%</b>'+(d.price?' · '+t('Price','السعر')+': <b>'+fm(d.price)+' '+cur()+'</b>':'')+'</small>'
    +(d.note?'<p class="adm" style="white-space:pre-wrap">'+esc(d.note)+'</p>':'')
    +(!TEAM&&x.status==='quote'&&+d.price>0&&!d.orderId?'<div class="paybox"><b>'+t('Our price offer: ','عرض السعر: ')+fm(d.price)+' '+cur()+'</b><p>'+t('Accept it and it becomes an order with an invoice, and we start right away. Questions first? Ask in the chat below.','وافق عليه ويتحوّل لطلب بفاتورة ونبدأ على طول. عندك سؤال الأول؟ اسأل في الشات تحت.')+'</p><button class="btn" type="button" id="accept">✓ '+t('Accept the offer','موافق على العرض')+'</button><p class="msg" id="acmsg"></p></div>':'')
@@ -48,6 +50,25 @@ function detail(x){
    +(x.status==='cancelled'?'':'<form class="chatform" id="cf"><label class="btn ghost sm" style="cursor:pointer" title="'+t('Add a photo','ضيف صورة')+'">📷<input type="file" id="cimg" accept="image/png,image/jpeg,image/webp" hidden></label><textarea id="ctext" rows="1" maxlength="2000" placeholder="'+t('Write a message...','اكتب رسالة...')+'"></textarea><button class="btn sm">'+t('Send','ابعت')+'</button></form><p class="msg" id="cmsg"></p>')
    +'</div>';
 }
+/* deleting a request: a second, separate tap on purpose, and it says it cannot be undone */
+function askDelete(id){
+  const x=ITEMS.filter(i=>i.id===id)[0]||{},d=x.data||{},name=d.title||L(d.catName)||id;
+  let g=document.getElementById('qdlg');
+  if(!g){g=document.createElement('dialog');g.id='qdlg';g.className='redlg';document.body.appendChild(g)}
+  g.innerHTML='<h3>'+t('Delete this request for good?','تحذف الطلب ده خالص؟')+'</h3>'
+   +'<p>'+t('Request ','الطلب ')+'<b>'+esc(name)+'</b>'+t(' will be gone from here, from the list and from the team\'s requests, with its chat and its files. This cannot be undone.',' هيختفي من هنا ومن القايمة ومن طلبات الفريق، ومعاه الشات والملفات. الخطوة دي مش هينفع ترجعها.')+'</p>'
+   +'<p class="msg err" id="delm"></p><div class="row"><button class="btn" type="button" id="delyes">'+t('Yes, delete it','احذفه نهائي')+'</button><button class="btn ghost" type="button" id="delno">'+t('Keep it','سيبه')+'</button></div>';
+  const close=()=>{try{g.close()}catch(e){g.removeAttribute('open')}};
+  g.querySelector('#delno').onclick=close;
+  g.querySelector('#delyes').onclick=async ev=>{const b=ev.currentTarget,m=g.querySelector('#delm');b.disabled=true;m.className='msg';m.textContent=t('Deleting...','بيحذف...');
+    try{const r=await fetch('/api/account/requests/delete',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:id})}),j=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(errT(j.error||'Error'));
+      ITEMS=ITEMS.filter(i=>i.id!==id);if(SEL===id)SEL='';
+      try{if(location.hash)history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+      close();draw()}
+    catch(err){b.disabled=false;m.className='msg err';m.textContent=err.message}};
+  if(!g.open){try{g.showModal()}catch(e){g.setAttribute('open','')}}
+}
 async function sendMsg(img){
   const x=ITEMS.find(i=>i.id===SEL),tx=$('ctext');if(!x)return;const text=tx?tx.value.trim():'';if(!text&&!img)return;
   const m=$('cmsg');if(m){m.className='msg';m.textContent=t('Sending...','بيتبعت...')}
@@ -59,6 +80,7 @@ document.addEventListener('click',async e=>{
   const f=e.target.closest('[data-f]');if(f){FILTER=f.dataset.f;SEL='';draw();return}
   const nw=e.target.closest('[data-new]');if(nw){openRequest(nw.dataset.new);return}
   const bg=e.target.closest('[data-big]');if(bg&&window.zopen){zopen(bg.dataset.big,'',false);return}
+  const qd=e.target.closest('[data-qdel]');if(qd){askDelete(qd.dataset.qdel);return}
   if(e.target.id==='accept'){
     const x=ITEMS.find(i=>i.id===SEL),m=$('acmsg');if(!x||!confirm(t('Accept the offer of ','توافق على عرض ')+fm(x.data.price)+' '+cur()+'?'))return;e.target.disabled=true;m.className='msg';m.textContent=t('Sending...','بيتبعت...');
     const r=await post('/api/account/requests/accept',{id:x.id}),j=await r.json().catch(()=>({}));

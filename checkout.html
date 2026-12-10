@@ -45,15 +45,9 @@ function draw(){
   if(SENT){box.innerHTML=doneHTML();bindDone();return}
   if(!DB){box.innerHTML='<div class="card"><p class="hint">'+t('Loading...','بيحمّل...')+'</p></div>';return}
   if(!cart.length){box.innerHTML='<div class="card"><h3>'+t('Your cart is empty','السلة فاضية')+'</h3><p class="hint">'+t('Pick something from the shop and come back.','اختار حاجة من المتجر وارجع.')+'</p><p style="margin-top:14px"><a class="btn" href="shop.html">'+t('Go to the shop','روح للمتجر')+'</a></p></div>';return}
-  if(!ME){
-    const nx=encodeURIComponent('checkout.html');
-    box.innerHTML='<div class="card" style="max-width:640px;margin:auto"><span class="script">'+t('One step first','خطوة الأول')+'</span><h3>'+t('Sign in to finish your order','سجّل دخولك عشان نكمّل طلبك')+'</h3>'
-     +'<p class="hint">'+t('Your account keeps your address and your orders, and it is where your invoice goes.','حسابك بيحفظ عنوانك وطلباتك، وهو اللي بتتبعت عليه الفاتورة.')+'</p>'
-     +'<div class="row" style="margin-top:16px"><a class="btn" href="login.html?next='+nx+'">'+t('Sign in','تسجيل الدخول')+'</a><a class="btn ghost" href="login.html?next='+nx+'&new=1">'+t('Create an account','اعمل حساب جديد')+'</a></div></div>';
-    return;
-  }
-  if(!CK.name&&ME.name)CK.name=ME.name;
-  if(!CK.email&&ME.email)CK.email=ME.email;
+  /* no sign-in wall: a guest finishes the order and gets an order number he can follow later */
+  const guest=!ME;
+  if(ME){if(!CK.name&&ME.name)CK.name=ME.name;if(!CK.email&&ME.email)CK.email=ME.email}
   if(ADDR&&!CK.address){
     CK.name=CK.name||ADDR.name||'';CK.phone=CK.phone||ADDR.phone||'';CK.address=ADDR.address||'';
     if(ADDR.region&&regions().some(g=>g.id===ADDR.region)){CK.region=ADDR.region;CK.ship=true}
@@ -75,6 +69,7 @@ function draw(){
 
   box.innerHTML='<div class="cogrid">'
   +'<div class="col">'
+    +(guest?'<div class="card" style="padding:14px 18px"><b>'+t('No account needed','من غير حساب')+'</b><p class="hint" style="margin:4px 0 0">'+t('Finish the order and you get an order number. Keep it with the phone you write here to follow the order any time.','كمّل الطلب وهيطلعلك رقم طلب. احفظه مع رقم التليفون اللي هتكتبه هنا عشان تتابع طلبك في أي وقت.')+'</p><p class="hint" style="margin:6px 0 0"><a href="login.html?next=checkout.html">'+t('Have an account? Sign in first','عندك حساب؟ سجّل دخول الأول')+'</a></p></div>':'')
     /* 1 · what is in the cart */
     +'<div class="card"><div class="oh"><h3 style="margin:0">1 · '+t('Your order','طلبك')+'</h3><a href="shop.html" class="btn ghost sm" style="margin-inline-start:auto">'+t('+ Add more','+ ضيف كمان')+'</a></div>'
       +'<ul class="colist" id="cols">'+cart.map((i,n)=>{const p=prod(i.id),ol=optLabel(p,i),q=isPer(p)?fm(i.q)+' '+unitTxt(p.unit,i.q):fm(i.q);
@@ -100,7 +95,7 @@ function draw(){
         +'<label><span>'+t('Address in detail','العنوان بالتفصيل')+'</span><textarea id="ck-addr" rows="2" autocomplete="street-address">'+esc(CK.address)+'</textarea></label>'
         +'</div>'
         +'<label><span>'+t('Email (your invoice goes here)','الإيميل (الفاتورة بتتبعت عليه)')+'</span><input id="ck-email" type="email" value="'+esc(CK.email)+'" inputmode="email" autocomplete="email" dir="ltr"></label>'
-        +'<p class="hint">'+t('Saved to your account, so next time it is already filled in.','بتتحفظ في حسابك، فالمرة الجاية بتلاقيها مكتوبة.')+'</p>'
+        +'<p class="hint">'+(guest?t('The invoice and the confirmation go to this email.','الفاتورة والتأكيد بيتبعتوا على الإيميل ده.'):t('Saved to your account, so next time it is already filled in.','بتتحفظ في حسابك، فالمرة الجاية بتلاقيها مكتوبة.'))+'</p>'
       +'</div></div>'
     /* 3 · payment */
     +'<div class="card"><h3>3 · '+t('How you pay','طريقة الدفع')+'</h3>'+payBlock
@@ -149,8 +144,9 @@ function doneHTML(){
    +(o.pay==='cod'&&o.dep?'<div class="depbox"><div class="sr"><span>'+t('Deposit 50% (paid)','مقدم 50% (مدفوع)')+'</span><b>'+money(o.dep)+'</b></div><div class="sr"><span>'+t('Remaining on delivery','الباقي عند الاستلام')+'</span><b>'+money(o.due)+'</b></div></div>':'')
    +(o.pay==='cod'?'':'<p class="hint">'+(o.receipt?t('Your payment photo is saved with the order. You can open it again any time from your orders page.','صورة الدفع محفوظة مع الطلب. تقدر تفتحها تاني في أي وقت من صفحة طلباتك.'):t('Send the payment photo with the message if you have it.','لو معاك صورة الدفع ابعتها مع الرسالة.'))+'</p>')
    +(o.receipt?'<p><a class="btn ghost" href="'+esc(o.receipt)+'" target="_blank" rel="noopener">🧾 '+(o.pay==='cod'?t('Open the deposit photo','افتح صورة تحويل المقدم'):t('Open the payment photo','افتح صورة الدفع'))+'</a></p>':'')
+   +(o.guest?'<p class="hint">'+t('Save this order number. You can follow the order any time from "Track my order" with the number and the phone you ordered with.','احفظ رقم الطلب ده. تقدر تتابع طلبك في أي وقت من «طلبي فين» برقم الطلب ورقم التليفون اللي طلبت بيه.')+'</p>':'')
    +'<div class="row" style="margin-top:16px"><button class="btn" id="wa2">'+(o.pay==='cod'?t('Send the order on WhatsApp','ابعت الطلب على واتساب'):t('Send the order and the photo on WhatsApp','ابعت الطلب وصورة الدفع على واتساب'))+'</button>'
-   +'<a class="btn ghost" href="my-orders.html">'+t('My orders','طلباتي')+'</a><a class="btn ghost" href="shop.html">'+t('Keep shopping','كمّل تسوق')+'</a></div>'
+   +(o.guest?'<a class="btn ghost" href="track.html?inv='+encodeURIComponent(o.inv)+'">'+t('Track my order','طلبي فين')+'</a>':'<a class="btn ghost" href="my-orders.html">'+t('My orders','طلباتي')+'</a>')+'<a class="btn ghost" href="shop.html">'+t('Keep shopping','كمّل تسوق')+'</a></div>'
    +(o.pay!=='cod'&&SHOTURL?'<div class="shotkeep"><img src="'+esc(SHOTURL)+'" alt=""><div><b>'+t('Your payment photo','صورة الدفع')+'</b><br><small>'+t('If WhatsApp does not take it with the message, save it from here and send it in the chat.','لو واتساب ماخدهاش مع الرسالة، حمّلها من هنا وابعتها في الشات.')+'</small><br><a class="btn ghost sm" href="'+esc(SHOTURL)+'" download="hook-payment-'+esc(o.inv)+'.jpg">'+t('Save the photo','حمّل الصورة')+'</a></div></div>':'')
    +(SHARED==='shared'?'<p class="msg">✓ '+t('WhatsApp opened with the order.','واتساب اتفتح والطلب معاه.')+'</p>':'')
    +(SHARED==='failed'?'<p class="msg">'+t('If WhatsApp did not open, tap the button again.','لو واتساب مفتحش، دوس الزرار تاني.')+'</p>':'')
@@ -230,6 +226,15 @@ function paintSum(){
 }
 window.onCartChange=()=>{if(!BUSY)draw()};
 
+/* a guest has no account to upload through: the same photo goes to the public route, which keeps it private */
+async function guestUpload(file){
+  const b=await fitImage(file);if(!b)throw new Error(t('Only PNG, JPG or WEBP images','الصور المسموح بيها PNG أو JPG أو WEBP بس'));
+  const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result||'').split(',')[1]||'');r.onerror=no;r.readAsDataURL(b)});
+  if(!b64)throw new Error(t('Could not read this file.','معرفناش نقرا الملف ده.'));
+  const r=await fetch('/api/receipt',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({b64:b64})}),j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(errT(j.error||'Bad response'));return j.id;
+}
+
 /* ---------- sending the order ---------- */
 async function submit(){
   const err=$('gerr');err.textContent='';
@@ -239,7 +244,7 @@ async function submit(){
   BUSY=true;const btn=$('go'),lab=btn.textContent;btn.disabled=true;btn.textContent=t('Sending...','بيتبعت...');
   let receipt='';/* the id of the private file, never a public link */
   try{
-    if(SHOT){btn.textContent=t('Uploading the photo...','بيرفع الصورة...');receipt=await custUpload(SHOT,true)}
+    if(SHOT){btn.textContent=t('Uploading the photo...','بيرفع الصورة...');receipt=ME?await custUpload(SHOT,true):await guestUpload(SHOT)}
   }catch(e){
     BUSY=false;btn.disabled=false;btn.textContent=lab;
     err.textContent=t('The photo did not upload. Try again, or send the order without it.','الصورة مترفعتش. جرّب تاني، أو ابعت الطلب من غيرها.');
@@ -255,10 +260,11 @@ async function submit(){
   /* the order is on the server now */
   const rg=regions().find(g=>g.id===CK.region);
   const shipLine=body.ship?(CK.custom?(CK.place||'').trim()+' — '+(CK.address||'').trim():(rg?L(rg.name):'')+' — '+(CK.address||'').trim()):'';
-  SENT={id:j.id,inv:j.inv,total:j.total,subtotal:j.subtotal,discount:j.discount,pay:CK.pay,pickup:!CK.ship,coupon:CP?CP.code:'',cpWhere:CP?cpWhere(CP):'',dep:+(j.dep||0),due:+(j.due||0),
+  SENT={id:j.id,inv:j.inv,guest:!ME,total:j.total,subtotal:j.subtotal,discount:j.discount,pay:CK.pay,pickup:!CK.ship,coupon:CP?CP.code:'',cpWhere:CP?cpWhere(CP):'',dep:+(j.dep||0),due:+(j.due||0),
     receipt:(j.receipt||''),items:cart.map(i=>{const p=prod(i.id);return{name:L(p.name),q:i.q,total:lineTotal(p,i.q,i.s,i.l,cartQ(i.id))}}),
     ship:body.ship?{name:body.ship.name,phone:body.ship.phone,custom:CK.custom,fee:CK.custom?0:(rg?+rg.fee:0),line:shipLine}:null};
   cart=[];CP=null;AUTO=[];CK.address='';saveCK();
+  try{renderCart()}catch(e){}
   try{localStorage.setItem(cartKey(),'[]');localStorage.removeItem('hookcart')}catch(x){}
   try{localStorage.setItem('hooklast',JSON.stringify({id:j.id,inv:j.inv,at:Date.now()}))}catch(x){}
   draw();
@@ -273,8 +279,8 @@ async function loadAddr(){
   try{const r=await post('/api/account/address',{});if(r.ok){const j=await r.json();ADDR=j.address||null}}catch(e){}
 }
 async function start(){
-  if(!ME){draw();return}
-  await loadAddr();draw();loadAuto();
+  if(ME)await loadAddr();
+  draw();loadAuto();
 }
 if(window.AUTH_DONE)start();else document.addEventListener('auth',start);
 document.addEventListener('langchange',()=>{if(window.AUTH_DONE&&!BUSY)draw()});

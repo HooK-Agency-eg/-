@@ -10,6 +10,7 @@ const FIELDS={
  products:[
   ['cat','Section|القسم','select',()=>cats('shop').map(c=>[c.id,L(c.name)+' · '+stLabel(c.type)]),'basic'],
   ['img','Photos — the first one is the cover|الصور — أول صورة هي الغلاف','gallery',0,'basic'],
+  ['stick','Sticker image for the laptop view — a transparent PNG with no background|صورة الاستيكر للابتوب — PNG من غير خلفية','image',0,'basic'],
   ['sub','Sub-section (e.g. Anime, Movies, Memes)|القسم الفرعي (مثلاً أنمي، أفلام، ميمز)','select',()=>[],'basic'],
   ['name.en','Name (EN)|الاسم (EN)',0,0,'basic'],['name.ar','Name (AR)|الاسم (AR)',0,0,'basic'],
   ['license','How do you sell it?|بتبيعه إزاي؟','select',()=>[['buy',t('Buy only (one-time payment)','شراء بس (دفعة واحدة)')],['rent',t('Rent only (subscription)','إيجار بس (اشتراك)')],['both',t('Customer chooses: buy or rent','العميل يختار: شراء أو إيجار')]],'sell'],
@@ -328,7 +329,7 @@ function editor(kind,id,seed){
       const pv=document.createElement('img');pv.style.cssText='max-height:110px;max-width:100%;object-fit:contain;border-radius:12px;display:none';
       const show=()=>{pv.src=el.value;pv.style.display=el.value?'block':'none'};show();el.addEventListener('input',show);
       f.onchange=async()=>{const file=f.files[0];if(!file)return;el.dispatchEvent(new CustomEvent('picked',{detail:file}));ok.disabled=true;msg.className='msg';msg.textContent=t('Uploading the image, please wait...','بيرفع الصورة، استنى شوية...');
-        try{el.value=await upImage(file,kind==='products');show();msg.textContent=''}catch(e){msg.className='msg err';msg.textContent=e.message||t('Upload failed, try again.','الرفع فشل، جرّب تاني.')}
+        try{el.value=await upImage(file,kind==='products'&&p!=='stick');show();msg.textContent=''}catch(e){msg.className='msg err';msg.textContent=e.message||t('Upload failed, try again.','الرفع فشل، جرّب تاني.')}
         ok.disabled=false};
       w.append(f,pv);
     }
@@ -419,7 +420,7 @@ function editor(kind,id,seed){
     const TF={
       package:B.concat(['price','per.en','per.ar','items.en','items.ar'],LG,D),
       product:B.concat(['unit','pricing','price','amount','min','step','sizes','tiers','sku','stock','items.en','items.ar'],LG,D),
-      sticker:B.concat(['price','min','step','sizes','tiers','sku','stock'],LG,D),
+      sticker:B.concat(['stick','price','min','step','sizes','tiers','sku','stock'],LG,D),
       software:B.concat(['license','period','price','rentPrice','demoUrl','demoUser','demoPass','items.en','items.ar','benefits.en','benefits.ar','specs.en','specs.ar'],LG,D),
       course:B.concat(['price','episodes','hours','items.en','items.ar'],LG,D)};
     const HINT={package:['A package: one fixed price, with its features list.','باقة: سعر ثابت وتحتها قايمة المميزات.'],product:['A product: sold by item, piece, meter or sheet, with stock and optional sizes.','منتج: بيتباع بالقطعة أو المتر أو الورقة، وفيه مخزون ومقاسات لو عايز.'],sticker:['A sticker: priced per piece, with its size or material, stock and optional sizes.','ستيكر: السعر للقطعة، مع المقاس أو الخامة والمخزون، ومقاسات لو عايز.'],software:['A software system: buy, rent or let the customer choose, with a demo link and a demo account, and a full details page.','نظام برمجي: شراء أو إيجار أو العميل يختار، ومعاه رابط وحساب تجريبي، وصفحة تفاصيل كاملة.'],course:['A course: episodes and hours.','كورس: عدد الحلقات والساعات.']};

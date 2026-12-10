@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Track my order | Hook</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css"></head><body>
+<main>
+<section class="phero"><div class="wrap"><span class="script" data-ar="طلبك فين">Where is it</span><h1 data-ar="طلبي فين">Track my order</h1>
+<p data-ar="اكتب رقم الطلب ورقم التليفون اللي طلبت بيه، وهتشوف حالة طلبك.">Write your order number and the phone you ordered with, and you will see where it is.</p></div></section>
+<section style="padding-top:20px"><div class="wrap" id="tw"><p>…</p></div></section>
+</main><script src="config.js"></script><script src="seed.js"></script><script src="app.js"></script><script src="custom.js"></script>
+<script>
+/* a guest has no account page: this is where he follows his order, with the number and the phone */
+const STN={new:['Received','اتستلم'],confirmed:['Confirmed','اتأكد'],done:['Done','تم'],cancelled:['Cancelled','اتلغى']};
+const stName=s=>t(...(STN[s]||[s,s]));
+const QS2=new URLSearchParams(location.search);
+let ORD=null;
+function draw(){
+  const box=$('tw');
+  box.innerHTML='<div class="card" style="max-width:640px;margin:auto">'
+   +'<h3 style="margin-top:0">'+t('Your order','طلبك')+'</h3>'
+   +'<div class="ckf">'
+     +'<label><span>'+t('Order number','رقم الطلب')+'</span><input id="tw-inv" dir="ltr" value="'+esc(QS2.get('inv')||'')+'" placeholder="'+t('e.g. 1042','مثلاً 1042')+'"></label>'
+     +'<label><span>'+t('The phone you ordered with','رقم التليفون اللي طلبت بيه')+'</span><input id="tw-ph" dir="ltr" inputmode="tel" placeholder="01xxxxxxxxx"></label>'
+   +'</div>'
+   +'<button class="btn" type="button" id="tw-go" style="margin-top:14px">'+t('Show my order','وريني طلبي')+'</button>'
+   +'<p class="msg err" id="tw-msg"></p>'
+   +'<p class="hint">'+t('This is for orders made without an account. If you have an account, your orders are in "My orders".','ده للطلبات اللي اتعملت من غير حساب. لو عندك حساب، طلباتك في «طلباتي».')+'</p>'
+   +'</div>'
+   +(ORD?orderHTML(ORD):'');
+  $('tw-go').onclick=look;
+  $('tw-inv').onkeydown=e=>{if(e.key==='Enter')look()};
+  $('tw-ph').onkeydown=e=>{if(e.key==='Enter')look()};
+}
+function orderHTML(o){
+  const ship=o.ship;
+  return '<div class="card" style="max-width:640px;margin:16px auto 0"><div class="oh"><h3 style="margin:0" dir="ltr">'+esc(o.inv)+'</h3><span class="badge">'+esc(stName(o.status))+'</span><b style="margin-inline-start:auto">'+fm(o.total)+' '+cur()+'</b></div>'
+   +'<p class="hint" style="margin-top:6px">'+esc(new Date(o.at).toLocaleString(ar()?'ar-EG':'en-GB',{dateStyle:'medium',timeStyle:'short'}))+'</p>'
+   +'<ul class="tick" style="margin-top:10px">'+(o.items||[]).map(i=>'<li>'+esc(i.name)+(i.q>1?' × '+fm(i.q):'')+' — '+fm((+i.price||0)*(+i.q||0))+' '+cur()+'</li>').join('')+'</ul>'
+   +(ship?'<p class="adm">'+t('Delivery to ','التوصيل لـ ')+esc(ship.custom||L(ship.regionName)||'')+' — '+esc(ship.address||'')+'</p>':(o.pickup?'<p class="adm">'+t('Pickup from the branch','استلام من الفرع')+'</p>':''))
+   +'<div class="sr"><span>'+t('Paid','المدفوع')+'</span><b>'+fm(+o.paid||0)+' '+cur()+'</b></div>'
+   +'<div class="sr"><span>'+t('Remaining','الباقي')+'</span><b>'+fm(+o.remaining||0)+' '+cur()+'</b></div>'
+   +(o.receipt?'<p style="margin-top:10px"><a class="btn ghost sm" href="'+esc(o.receipt)+'" target="_blank" rel="noopener">🧾 '+t('Open the payment photo','افتح صورة الدفع')+'</a></p>':'')
+   +'<p class="hint">'+t('Any question about it? Write to us on WhatsApp.','عندك أي سؤال عنه؟ اكتبلنا على واتساب.')+'</p></div>';
+}
+async function look(){
+  const inv=($('tw-inv').value||'').trim(),ph=($('tw-ph').value||'').trim(),m=$('tw-msg');
+  m.className='msg err';m.textContent='';
+  if(!inv||!ph){m.textContent=t('Write the order number and the phone.','اكتب رقم الطلب ورقم التليفون.');return}
+  const b=$('tw-go');b.disabled=true;b.textContent=t('Looking...','بيدوّر...');
+  try{
+    const r=await post('/api/order/lookup',{inv:inv,phone:ph}),j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(errT(j.error||'Not found'));
+    ORD=j.order;draw();
+  }catch(e){
+    m.textContent=e.message||t('Not found','مش موجود');
+    b.disabled=false;b.textContent=t('Show my order','وريني طلبي');
+  }
+}
+draw();
+document.addEventListener('langchange',()=>draw());
+</script></body></html>

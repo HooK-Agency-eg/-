@@ -26,6 +26,8 @@ window.custUploadFile=async file=>{
 };
 const MAXATT=10*1024*1024,MAXATTN=6;
 const kbTxt=n=>n>=1048576?(Math.round(n/1048576*10)/10+' MB'):(Math.max(1,Math.round(n/1024))+' KB');
+/* the checkout needs the same shrink step for a guest's payment photo */
+window.fitImage=fitImage;
 window.custUpload=async(file,priv)=>{
   const b=await fitImage(file);if(!b)throw new Error(t('Only PNG, JPG or WEBP images','الصور المسموح بيها PNG أو JPG أو WEBP بس'));
   /* the picture travels inside the JSON body, the same way every other call does, so the private flag

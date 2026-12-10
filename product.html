@@ -9,7 +9,7 @@
 <script>
 /* one product with all its details: options, quantity offers, demo (systems), laptop preview (stickers), reviews and similar products */
 const PID=new URLSearchParams(location.search).get('id')||'';
-let SZ='',LC='buy',REVS=null,MYST=5,LAP={x:50,y:45,w:38,dark:false};
+let SZ='',LC='buy',REVS=null,MYST=5;
 const lines=a=>(a||[]).map(x=>L(x)).filter(Boolean);
 /* more than one photo: the big one plus a strip of the rest, tap one to show it */
 /* the cover is always the big photo; the extra photos only fill the strip under it */
@@ -25,12 +25,33 @@ function copyBtn(v){return '<button type="button" class="btn ghost sm" data-copy
 const purl=p=>'product.html?id='+encodeURIComponent(p.id);
 function siteLink(){const b=window.HOOK_SITE_URL||(IN_APP?'':location.href.replace(/[^\/]*$/,''));return b?b.replace(/\/?$/,'/')+purl({id:PID}):''}
 function laptopHTML(p){
-  const u=esc(thumb(p.img,500));
-  const cell=(k,w,r)=>'<div class="mock m-'+k+'"><div class="surf"><img class="mk" src="'+u+'" alt="" loading="lazy" decoding="async" draggable="false" data-keep style="--w:'+w+';--r:'+r+'"></div></div>';
-  return '<div class="card pdsec lapwrap"><h3>💻 '+t('See it on a laptop','شوفه على اللابتوب')+'</h3><p class="hint">'+t('Drag the sticker to move it, and change its size.','اسحب الستيكر عشان تحركه، وغيّر حجمه.')+'</p>'
-   +'<div class="laptop'+(LAP.dark?' dark':'')+'" id="lap"><div class="lid" id="lid"><img class="stk" id="stk" src="'+esc(thumb(p.img,500))+'" alt="" draggable="false" data-keep style="left:'+LAP.x+'%;top:'+LAP.y+'%;width:'+LAP.w+'%;transform:translate(-50%,-50%)"></div><div class="base"></div></div>'
-   +'<div class="lapctl"><label>'+t('Size','الحجم')+' <input type="range" id="lapw" min="8" max="70" value="'+LAP.w+'"></label><button type="button" class="btn ghost sm" id="lapc">'+(LAP.dark?t('Silver laptop','لابتوب فضي'):t('Black laptop','لابتوب أسود'))+'</button></div>'
-   +'<div class="mockstrip">'+cell('ph','58%','-5deg')+cell('nb','52%','-3deg')+cell('fl','48%','-6deg')+'</div></div>';
+  /* his own laptop photo, with the sticker image he uploaded for this product on it: the slot is fixed,
+     the size is fixed, and there is nothing to drag. No sticker uploaded means no block at all. */
+  return '<div class="card pdsec lapwrap"><h3>💻 '+t('See it on a laptop','شوفه على اللابتوب')+'</h3>'
+   +'<div class="lapmock" id="lap"><img class="lmbase" src="img/laptop-mockup.jpg" alt="" loading="lazy" decoding="async">'
+   +'<img class="lmart" id="lmart" src="'+esc(thumb(p.stick,800))+'" alt="'+esc(L(p.name))+'" loading="lazy" decoding="async" data-keep></div></div>';
+}
+/* a transparent sticker PNG goes on as it is, in full colour. Only an image whose corners are all
+   opaque (a square photo or a white-backed sticker) is blended into the metal, so it does not read as
+   a pasted rectangle. If the corners cannot be read for any reason, nothing is blended. */
+function lmBlend(){
+  const art=$('lmart');if(!art)return;
+  art.classList.remove('blend');
+  const probe=new Image();probe.crossOrigin='anonymous';
+  let done=false;
+  const plain=()=>{if(!done){done=true;art.classList.remove('blend')}};
+  probe.onerror=plain;
+  probe.onload=()=>{
+    if(done)return;
+    try{
+      const n=24,c=document.createElement('canvas');c.width=c.height=n;
+      const x=c.getContext('2d');x.drawImage(probe,0,0,n,n);
+      const d=x.getImageData(0,0,n,n).data;
+      const clear=[[0,0],[n-1,0],[0,n-1],[n-1,n-1]].some(function(pt){return d[((pt[1]*n)+pt[0])*4+3]<250});
+      done=true;art.classList.toggle('blend',!clear);
+    }catch(e){plain()}
+  };
+  probe.src=art.currentSrc||art.src;
 }
 function revHTML(p){
   const me=ME?REVS&&REVS.find(r=>r.mine):null;
@@ -76,30 +97,17 @@ function draw(){
        +(cat&&cat.custom&&cat.custom.on?'<a class="btn ghost" href="shop.html?cat='+encodeURIComponent(cat.id)+'">'+(sys?t('Need one made for you?','عايز نظام مخصوص ليك؟'):t('Order your own design','اطلب تصميمك الخاص'))+'</a>':'')+'</div>'
      +(sys&&p.demoUrl?'<div class="demobox"><b>▶ '+t('Try it before you buy','جرّبه قبل ما تشتري')+'</b><div class="drow"><span>'+t('Link','الرابط')+'</span><b dir="ltr">'+esc(p.demoUrl)+'</b></div>'+(p.demoUser?'<div class="drow"><span>'+t('Username','اليوزر')+'</span><b dir="ltr">'+esc(p.demoUser)+'</b>'+copyBtn(p.demoUser)+'</div>':'')+(p.demoPass?'<div class="drow"><span>'+t('Password','الباسورد')+'</span><b dir="ltr">'+esc(p.demoPass)+'</b>'+copyBtn(p.demoPass)+'</div>':'')+'<p class="hint" style="margin-top:6px">'+t('Please do not change the demo password.','لو سمحت ما تغيّرش باسورد التجربة.')+'</p><button class="btn" type="button" id="demo">'+t('Open the demo','افتح التجربة')+'</button></div>':'')
    +'</div></div>'
-   +(catType(p.cat)==='sticker'&&p.img?laptopHTML(p):'')
+   +(catType(p.cat)==='sticker'&&p.stick?laptopHTML(p):'')
    +(long?'<div class="card pdsec"><h3>'+(sys?t('About the system','عن النظام'):t('Description','الوصف'))+'</h3><p style="white-space:pre-wrap;max-width:none">'+esc(long)+'</p></div>':'')
    +(feats.length?'<div class="card pdsec"><h3>'+(sys?t('Features','المميزات'):t('What you get','هتاخد إيه'))+'</h3><ul class="tick">'+feats.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')
    +(bens.length?'<div class="card pdsec"><h3>'+t('What it gives you','بيوفّرلك إيه')+'</h3><ul class="tick">'+bens.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')
    +((specs.length||qaRows.length)?'<div class="card pdsec"><h3>'+t('Specifications','الخصائص والمواصفات')+'</h3><table class="spect">'+specs.map(x=>{const i=x.indexOf(':');return '<tr>'+(i>0?'<td>'+esc(x.slice(0,i))+'</td><td>'+esc(x.slice(i+1).trim())+'</td>':'<td colspan="2">'+esc(x)+'</td>')+'</tr>'}).join('')+qaRows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table></div>':'');
-  drawMore(p);qtot();lapWire();
+  drawMore(p);qtot();lmBlend();
 }
 function drawMore(p){p=p||prod(PID);if(p)$('more').innerHTML=revHTML(p)+relHTML(p)}
 /* the total updates while you change the quantity, with the quantity offer when it applies */
 function qtot(){const p=prod(PID),q=$('qty'),o=$('qtot');if(!p||!q||!o)return;const n=+q.value||minOf(p),tq=n+cartQ(p.id),d=tierOf(p,tq);
   o.innerHTML=n>1||d?t('Total: ','الإجمالي: ')+'<b>'+fm(lineTotal(p,n,SZ,LC,tq))+' '+cur()+'</b>'+(d?' · <b class="tierok">-'+d+'%</b>':''):''}
-/* the sticker on the laptop: drag it with a finger or the mouse */
-/* the sticker can never hang off the screen: the position is held inside the lid for the current size */
-function lapClamp(){
-  const s=$('stk');if(!s)return;const hw=LAP.w/2+2,hw2=100-LAP.w/2-2;
-  LAP.x=Math.max(hw,Math.min(hw2,LAP.x));LAP.y=Math.max(hw+2,Math.min(100-hw-2,LAP.y));
-  s.style.left=LAP.x+'%';s.style.top=LAP.y+'%';s.style.width=LAP.w+'%';
-}
-function lapWire(){
-  const lid=$('lid'),s=$('stk');if(!lid||!s)return;let drag=null;lapClamp();
-  s.onpointerdown=e=>{drag={id:e.pointerId};s.setPointerCapture(e.pointerId);e.preventDefault()};
-  s.onpointermove=e=>{if(!drag)return;const r=lid.getBoundingClientRect();LAP.x=(e.clientX-r.left)/r.width*100;LAP.y=(e.clientY-r.top)/r.height*100;lapClamp()};
-  s.onpointerup=s.onpointercancel=()=>{drag=null};
-}
 async function loadRevs(){
   try{const r=await post('/api/reviews',{pid:PID}),j=await r.json();REVS=r.ok?(j.items||[]):[]}catch(e){REVS=[]}
   if(ME)REVS.forEach(x=>{if(x.name===(ME.name||ME.username))x.mine=1});drawMore();
@@ -108,7 +116,7 @@ let tracked=false;
 onContent(()=>{draw();if(!tracked&&prod(PID)){tracked=true;post('/api/track',{k:'pview',id:PID}).catch(()=>{});loadRevs()}});
 document.addEventListener('auth',()=>{if(DB)drawMore()});
 document.addEventListener('change',e=>{if(e.target.id==='szsel'){SZ=e.target.value;draw()}if(e.target.name==='lic'){LC=e.target.value;draw()}});
-document.addEventListener('input',e=>{if(e.target.id==='qty')qtot();if(e.target.id==='lapw'){LAP.w=+e.target.value;lapClamp()}});
+document.addEventListener('input',e=>{if(e.target.id==='qty')qtot()});
 document.addEventListener('submit',async e=>{if(e.target.id!=='revf')return;e.preventDefault();const m=$('revm'),b=e.target.querySelector('button.btn');b.disabled=true;m.className='msg';m.textContent=t('Sending...','بيتبعت...');
   try{const r=await post('/api/account/review',{pid:PID,stars:MYST,text:$('revt').value}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(errT(j.error||'Error'));
     const p=DB.products.find(x=>x.id===PID);if(p)p.rating=j.rating;REVS=null;drawMore();loadRevs()}
@@ -117,7 +125,6 @@ document.addEventListener('click',async e=>{
   const q=e.target.closest('.qty button');if(q){const i=$('qty'),st=+i.step||1,mn=+i.min||0,mx=i.max?+i.max:1e9;i.value=Math.min(mx,Math.max(mn,Math.round((+i.value+ +q.dataset.d*st)*100)/100));qtot();return}
   if(e.target.id==='add'){addToCart(PID,$('qty')?+$('qty').value:1,{s:SZ,l:LC});qtot();return}
   if(e.target.id==='demo'){const p=prod(PID);if(p)ext(p.demoUrl);return}
-  if(e.target.id==='lapc'){LAP.dark=!LAP.dark;draw();return}
   const gt=e.target.closest('[data-gal]');
   if(gt){const p=prod(PID),imgs=galOf(p),u=imgs[+gt.dataset.gal];if(u){const gi=$('gimg'),gm=$('gmain');if(gi)gi.src=thumb(u,1000);if(gm)gm.dataset.zoom=u;document.querySelectorAll('[data-gal]').forEach(b=>b.classList.toggle('on',b===gt))}return}
   const st=e.target.closest('[data-st]');if(st){MYST=+st.dataset.st;document.querySelectorAll('[data-st]').forEach(b=>b.classList.toggle('on',+b.dataset.st<=MYST));return}
