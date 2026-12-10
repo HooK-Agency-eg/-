@@ -29,7 +29,9 @@ const SORTS=[['featured','Featured','المميز'],['best','Best selling','ال
 const VICON={auto:['Auto','تلقائي','M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z'],'1':['1','1','M3 4h18v7H3zM3 13h18v7H3z'],'3x3':['3×3','3×3',''],'4x4':['4×4','4×4',''],'5x5':['5×5','5×5','']};
 function leftTxt(ms){
   const s=Math.max(0,Math.floor(ms/1000)),d=Math.floor(s/86400),h=String(Math.floor(s%86400/3600)).padStart(2,'0'),m=String(Math.floor(s%3600/60)).padStart(2,'0'),x=String(s%60).padStart(2,'0');
-  return (d?d+' '+t(d==1?'day':'days','يوم')+' ':'')+h+':'+m+':'+x;
+  /* every number is its own island, so the day count and the clock stay in the right place in
+     Arabic (right to left) and in English, instead of the line flipping them around */
+  return (d?'<bdi>'+d+'</bdi> '+t(d==1?'day':'days','يوم')+' ':'')+'<bdi dir="ltr">'+h+':'+m+':'+x+'</bdi>';
 }
 const purl=p=>'product.html?id='+encodeURIComponent(p.id);
 function card(p,best,V,i){
@@ -101,7 +103,7 @@ function loadMore(){
 }
 const mio=new IntersectionObserver(es=>{if(es[0].isIntersecting&&DB)loadMore()},{rootMargin:'700px'});
 function tick(){
-  let over=false;document.querySelectorAll('.cd').forEach(c=>{const ms=Date.parse(c.dataset.end)-Date.now();if(ms<=0)over=true;else c.querySelector('b').textContent=leftTxt(ms)});
+  let over=false;document.querySelectorAll('.cd').forEach(c=>{const ms=Date.parse(c.dataset.end)-Date.now();if(ms<=0)over=true;else c.querySelector('b').innerHTML=leftTxt(ms)});
   if(over)draw(true);
 }
 onContent(()=>draw(true));document.addEventListener('auth',()=>{if(DB)draw(true)});

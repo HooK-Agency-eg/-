@@ -123,35 +123,42 @@ function sendUpload(blob,onpct){
     }else{xhr.open('POST','/api/admin/upload',true);xhr.send(blob)}
   });
 }
-/* the side panel: the editor closes at once and this shows the photos, then the save, then done or what failed */
-const SP=(()=>{
-  const el=document.createElement('aside');el.className='savepanel';el.hidden=true;
-  el.setAttribute('role','status');el.setAttribute('aria-live','polite');
-  el.innerHTML='<div class="sphead"><b></b><button type="button" class="spx" aria-label="'+t('Close','إغلاق')+'">×</button></div>'
-   +'<div class="spbody"><div class="spphotos"></div><div class="spstep"><span class="spin"></span><span class="sptxt"></span></div><p class="spmsg"></p></div>'
-   +'<div class="spfoot"><button type="button" class="btn ghost sm spres" hidden></button></div>';
-  document.body.appendChild(el);
-  const q=s=>el.querySelector(s),head=q('.sphead b'),photos=q('.spphotos'),step=q('.spstep'),txt=q('.sptxt'),msg=q('.spmsg'),foot=q('.spfoot'),res=q('.spres');
-  let tick=null,restore=null;
-  const draw=()=>{
-    photos.innerHTML=UPLOADS.map(u=>'<div class="spu '+u.state+'"><span class="spun">'+esc(u.name)+'</span><span class="spup">'
-      +(u.state==='ok'?'✓':u.state==='bad'?'✕':u.pct+'%')+'</span><i><u style="width:'+(u.state==='ok'?100:u.pct)+'%"></u></i></div>').join('');
+/* one small corner stack for everything that happens in the background: each photo going up, and the save
+   itself. It never covers the page and never holds the editor, so he can keep working while it runs. */
+function toast(o){
+  const c=document.createElement('div');c.className='upcard '+(o.kind||'ind');
+  c.setAttribute('role','status');c.setAttribute('aria-live','polite');
+  const b=document.createElement('b'),pc=document.createElement('span'),bar=document.createElement('i'),u=document.createElement('u'),sm=document.createElement('small');
+  pc.className='pct';bar.appendChild(u);
+  if(o.title)b.textContent=o.title;if(o.mark)pc.textContent=o.mark;if(o.note)sm.textContent=o.note;
+  c.append(b,pc,bar,sm);upstack.appendChild(c);
+  let timer=null;
+  const api={
+    ok(title,note){clearTimeout(timer);c.className='upcard ok';if(title)b.textContent=title;if(note)sm.textContent=note;
+      pc.textContent='\u2713';u.style.width='100%';timer=setTimeout(()=>c.remove(),3800);return api},
+    bad(title,note,action){clearTimeout(timer);c.className='upcard bad';if(title)b.textContent=title;if(note)sm.textContent=note;
+      pc.textContent='\u2715';u.style.width='100%';
+      if(action){const btn=document.createElement('button');btn.type='button';btn.className='tact';btn.textContent=action.label;
+        btn.onclick=()=>{c.remove();action.run()};c.append(btn)}
+      timer=setTimeout(()=>c.remove(),15000);return api},
+    close(){clearTimeout(timer);c.remove()}
   };
-  q('.spx').onclick=()=>SP.close();
-  res.onclick=()=>{const f=restore;SP.close();if(f)f()};
+  return api;
+}
+/* the save of a product. Nothing appears while it is quick; if it takes long enough to notice, one small card
+   says it is running. The "saved" card only comes after the server has taken it, and it goes on its own.
+   A failure keeps what he typed and offers it straight back. */
+function savingToast(){
+  let card=null;
+  const slow=setTimeout(()=>{card=toast({kind:'ind',title:t('Saving the edit','\u0628\u064a\u062d\u0641\u0638 \u0627\u0644\u062a\u0639\u062f\u064a\u0644'),note:t('In the background, keep working','\u0634\u063a\u0627\u0644 \u0641\u064a \u0627\u0644\u062e\u0644\u0641\u064a\u0629\u060c \u0643\u0645\u0651\u0644 \u0634\u063a\u0644\u0643')})},900);
+  const saved=t('Saved. The edit is in.','\u0627\u062a\u062d\u0641\u0638 \u0627\u0644\u062a\u0639\u062f\u064a\u0644'),failed=t('The edit was not saved','\u0627\u0644\u062a\u0639\u062f\u064a\u0644 \u0645\u0627 \u0627\u062a\u062d\u0641\u0638\u0634');
   return {
-    open(title){el.hidden=false;document.body.classList.add('spopen');el.classList.remove('done','bad');
-      head.textContent=title||'';msg.textContent='';msg.className='spmsg';foot.hidden=true;res.hidden=true;restore=null;
-      step.hidden=false;draw();clearInterval(tick);tick=setInterval(draw,200)},
-    photos(){draw()},
-    saving(txt2){draw();step.hidden=false;txt.textContent=txt2||t('Saving the data','بيحفظ البيانات')},
-    done(txt2){clearInterval(tick);draw();step.hidden=true;el.classList.add('done');msg.className='spmsg ok';
-      msg.textContent=txt2||t('Saved','اتحفظ');foot.hidden=true;setTimeout(()=>{if(!el.hidden&&el.classList.contains('done'))SP.close()},4500)},
-    fail(text,draft){clearInterval(tick);draw();step.hidden=true;el.classList.add('bad');msg.className='spmsg bad';msg.textContent=String(text||'');
-      if(draft){restore=draft;res.hidden=false;res.textContent=t('Bring my data back','رجّع البيانات');foot.hidden=false}},
-    close(){el.hidden=true;document.body.classList.remove('spopen');clearInterval(tick)}
+    ok(){clearTimeout(slow);if(card)card.ok(saved,'');else toast({kind:'ok',title:saved,mark:'\u2713'}).ok(saved,'')},
+    bad(msg,draft){clearTimeout(slow);if(card)card.close();
+      toast({kind:'bad',title:failed,mark:'\u2715',note:msg}).bad(failed,msg,
+        draft?{label:t('Bring my data back','\u0631\u062c\u0651\u0639 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a'),run:draft}:null)}
   };
-})();
+}
 async function upImage(file,mark,pos){
   const rec={name:file.name||'image',pct:0,state:'run',msg:''};
   UPLOADS.push(rec);if(UPLOADS.length>40)UPLOADS.shift();PENDING++;
@@ -178,7 +185,7 @@ function poster(file){
 }
 
 const dlocal=iso=>{const d=new Date(iso),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())};
-const dlg=document.createElement('dialog');document.body.appendChild(dlg);dlg.addEventListener('close',()=>{dlg.className=''});
+const dlg=document.createElement('dialog');document.body.appendChild(dlg);dlg.addEventListener('close',()=>{dlg.className='';document.body.appendChild(upstack)});
 function btn(cls,txt,type){const b=document.createElement('button');b.className=cls;b.type=type||'button';b.textContent=txt;return b}
 /* automatic translation Arabic <-> English (Google Translate, through the Apps Script) */
 let AUTOTR=true;try{AUTOTR=localStorage.getItem('hookautotr')!=='0'}catch(e){}
@@ -572,23 +579,22 @@ function editor(kind,id,seed){
          If anything fails the panel keeps the data and offers it back, so nothing he typed is lost. */
       const items=(()=>{try{const a=[],c=String(inputs.img?inputs.img.value:'').trim();if(c)a.push(c);(JSON.parse(inputs.imgs?inputs.imgs.value:'[]')||[]).forEach(u=>{if(u&&a.indexOf(u)<0)a.push(u)});return a}catch(e){return[]}})();
       dlg.close();
-      SP.open(t('Saving the product','بيحفظ المنتج'));
+      const done=savingToast();
       try{
         const up=[];
         for(let i=0;i<items.length;i++){
           const u=items[i];
-          if(PICKED.has(u)){SP.saving(t('Uploading the photos','بيرفع الصور')+' '+(i+1)+' / '+items.length);up.push(await upImage(PICKED.get(u),true,{i:i+1,n:items.length}))}
+          if(PICKED.has(u))up.push(await upImage(PICKED.get(u),true,{i:i+1,n:items.length}));
           else up.push(u);
         }
         data.img=up[0]||'';data.imgs=up.slice(1);
-        SP.saving(t('Saving the data','بيحفظ البيانات'));
         const r2=await req(url,method,data),j2=r2.j;
         if(!r2.ok)throw new Error(errT(j2.error||'Error'));
         await apply(j2);
         items.forEach(u=>{if(PICKED.has(u)){PICKED.delete(u);try{URL.revokeObjectURL(u)}catch(e){}}});
-        SP.done(t('Saved. The product is updated.','اتحفظ. المنتج اتحدّث.'));
+        done.ok();
       }catch(err){
-        SP.fail(err&&err.message?err.message:String(err),()=>editor(kind,id,data));
+        done.bad(err&&err.message?err.message:String(err),()=>editor(kind,id,data));
       }
       return;
     }
@@ -596,7 +602,7 @@ function editor(kind,id,seed){
     const r=await req(url,method,data),j=r.j;
     if(r.ok){await apply(j);dlg.close()}else{ok.disabled=false;msg.className='msg err';msg.textContent=errT(j.error||'Error')}
   };
-  dlg.className=kind==='products'?'prodedit':'';dlg.replaceChildren(form);dlg.showModal();
+  dlg.className=kind==='products'?'prodedit':'';dlg.replaceChildren(form);dlg.showModal();dlg.appendChild(upstack);
 }
 
 /* inside one shop section: its sub-sections (e.g. laptop stickers: Anime, Movies, Memes)

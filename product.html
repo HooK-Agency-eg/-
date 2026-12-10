@@ -26,10 +26,15 @@ const purl=p=>'product.html?id='+encodeURIComponent(p.id);
 function siteLink(){const b=window.HOOK_SITE_URL||(IN_APP?'':location.href.replace(/[^\/]*$/,''));return b?b.replace(/\/?$/,'/')+purl({id:PID}):''}
 function laptopHTML(p){
   /* his own laptop photo, with the sticker image he uploaded for this product on it: the slot is fixed,
-     the size is fixed, and there is nothing to drag. No sticker uploaded means no block at all. */
+     the size is fixed, and there is nothing to drag. No sticker uploaded means no block at all.
+     His watermark sits over the laptop and under the sticker, drawn by the page in both watermark modes:
+     it is never baked into the sticker file he uploads. */
   return '<div class="card pdsec lapwrap"><h3>💻 '+t('See it on a laptop','شوفه على اللابتوب')+'</h3>'
-   +'<div class="lapmock" id="lap"><img class="lmbase" src="img/laptop-mockup.jpg" alt="" loading="lazy" decoding="async">'
-   +'<img class="lmart" id="lmart" src="'+esc(thumb(p.stick,800))+'" alt="'+esc(L(p.name))+'" loading="lazy" decoding="async" data-keep></div></div>';
+   +'<div class="lapmock" id="lap" data-lap role="button" tabindex="0" data-name="'+esc(L(p.name))+'" aria-label="'+t('Open it bigger','كبّرها')+'">'
+   +'<img class="lmbase" src="img/laptop-mockup.jpg" alt="" loading="lazy" decoding="async">'
+   +wmHTML(DB.watermark,1)
+   +'<img class="lmart" id="lmart" src="'+esc(thumb(p.stick,800))+'" alt="'+esc(L(p.name))+'" loading="lazy" decoding="async" data-keep>'
+   +'<span class="zhint">⤢</span></div></div>';
 }
 /* a transparent sticker PNG goes on as it is, in full colour. Only an image whose corners are all
    opaque (a square photo or a white-backed sticker) is blended into the metal, so it does not read as

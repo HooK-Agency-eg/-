@@ -225,8 +225,8 @@ loadCart();
 const optLabel=(p,i)=>[i.s?t('Size','المقاس')+': '+i.s:'',p.kind==='system'?licTxt(p,i.l):''].filter(Boolean).join(' · ');
 let CK={email:'',ship:true,name:'',phone:'',region:'',address:'',custom:false,place:'',pay:'transfer'},CP=null,AUTO=[];try{CK=Object.assign(CK,JSON.parse(localStorage.getItem('hookck'))||{})}catch(e){}
 const saveCK=()=>{try{localStorage.setItem('hookck',JSON.stringify(CK))}catch(e){}};
-function wmHTML(w){
-  if(!w||!w.enabled||w.mode!=='overlay')return '';
+function wmHTML(w,force){
+  if(!w||!w.enabled||(!force&&w.mode!=='overlay'))return '';
   const item=w.type==='logo'?'<img src="logo-cream.png" alt="" draggable="false">':'<span>'+esc(w.text||'HOOK')+'</span>',st='--wo:'+Math.max(.05,w.opacity/100)+';--ws:'+(+w.size||16);
   if(w.position==='tile')return '<div class="wm wm-t" style="'+st+'" aria-hidden="true"><div>'+Array(60).fill('<i>'+item+'</i>').join('')+'</div></div>';
   return '<div class="wm wm-'+(w.position==='corner'?'k':'c')+'" style="'+st+'" aria-hidden="true"><i>'+item+'</i></div>';
@@ -409,7 +409,7 @@ document.addEventListener('click',async e=>{
 let Z={s:1,x:0,y:0},zp=new Map(),zd=0,zbox=null,zmv=false,zdown=null;
 function zbuild(){
   zbox=document.createElement('div');zbox.className='zoom';zbox.hidden=true;zbox.setAttribute('role','dialog');zbox.setAttribute('aria-modal','true');
-  zbox.innerHTML='<div class="zstage"><div class="zwrap"><img alt="" draggable="false"><span class="zwm"></span></div></div><div class="ztools"><button type="button" data-z="out" aria-label="-">−</button><button type="button" data-z="reset" aria-label="Reset">1:1</button><button type="button" data-z="in" aria-label="+">+</button><button type="button" data-z="x" aria-label="Close">×</button></div><p class="zcap"></p>';
+  zbox.innerHTML='<div class="zstage"><div class="zwrap"><img alt="" draggable="false"><div class="zlap" hidden></div><span class="zwm"></span></div></div><div class="ztools"><button type="button" data-z="out" aria-label="-">−</button><button type="button" data-z="reset" aria-label="Reset">1:1</button><button type="button" data-z="in" aria-label="+">+</button><button type="button" data-z="x" aria-label="Close">×</button></div><p class="zcap"></p>';
   document.body.appendChild(zbox);
   const st=zbox.querySelector('.zstage');
   zbox.addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(b){const a=b.dataset.z;if(a==='x')zclose();else if(a==='reset')zset(1,0,0);else zby(a==='in'?1.5:1/1.5,0,0);return}if((e.target===zbox||e.target===st)&&!zmv)zclose();zmv=false});
@@ -419,24 +419,40 @@ function zbuild(){
   st.addEventListener('pointermove',e=>{const o=zp.get(e.pointerId);if(!o)return;const n={x:e.clientX,y:e.clientY};if(zdown&&Math.hypot(n.x-zdown.x,n.y-zdown.y)>5)zmv=true;
     if(zp.size===1){if(Z.s>1){zset(Z.s,Z.x+n.x-o.x,Z.y+n.y-o.y)}}
     zp.set(e.pointerId,n);if(zp.size===2){const d=zdist();if(zd)zby(d/zd,0,0);zd=d}});
-  const up=e=>{zp.delete(e.pointerId);zd=0};st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up);
+  /* after a pinch or a drag the next tap on the dark area closes, so the flag clears once the gesture is over */
+  const up=e=>{zp.delete(e.pointerId);zd=0;if(!zp.size)setTimeout(()=>{zmv=false},60)};st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up);
 }
 const zdist=()=>{const a=[...zp.values()];return a.length<2?0:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)};
 function zset(s,x,y){s=Math.min(6,Math.max(1,s));if(s===1){x=0;y=0}else{const lim=(s-1)*(zbox.querySelector('.zwrap').offsetWidth/2)+40,limy=(s-1)*(zbox.querySelector('.zwrap').offsetHeight/2)+40;x=Math.max(-lim,Math.min(lim,x));y=Math.max(-limy,Math.min(limy,y))}
   Z={s,x,y};const w=zbox.querySelector('.zwrap');w.style.transform='translate('+x+'px,'+y+'px) scale('+s+')';zbox.classList.toggle('zoomed',s>1)}
 function zby(f,px,py){const s2=Math.min(6,Math.max(1,Z.s*f)),k=s2/Z.s;zset(s2,px-(px-Z.x)*k,py-(py-Z.y)*k)}
-function zopen(url,name,wm){if(!zbox)zbuild();zbox.querySelector('img').src=url;zbox.querySelector('img').alt=name;zbox.querySelector('.zcap').textContent=name;zbox.querySelector('.zwm').innerHTML=wm?wmHTML(DB.watermark):'';zset(1,0,0);zbox.hidden=false;document.body.style.overflow='hidden'}
+function zopen(url,name,wm){if(!zbox)zbuild();const w=zbox.querySelector('.zwrap'),img=w.querySelector('img'),lap=w.querySelector('.zlap');
+  w.classList.remove('lap');lap.hidden=true;lap.replaceChildren();img.hidden=false;img.src=url;img.alt=name;
+  zbox.querySelector('.zcap').textContent=name;zbox.querySelector('.zwm').innerHTML=wm?wmHTML(DB.watermark):'';zset(1,0,0);zbox.hidden=false;document.body.style.overflow='hidden'}
+/* the laptop block opens in this same viewer. It is two layers (his laptop photo and the sticker he uploaded),
+   so the whole block is cloned into the stage: pinch, wheel, drag and the reset button then work on it exactly
+   as they do on a photo, and the watermark comes with the clone. */
+function zopenLap(node,name){if(!zbox)zbuild();const w=zbox.querySelector('.zwrap'),img=w.querySelector('img'),lap=w.querySelector('.zlap');
+  const c=node.cloneNode(true);c.removeAttribute('id');c.removeAttribute('role');c.removeAttribute('tabindex');c.removeAttribute('data-lap');
+  const art=c.querySelector('#lmart');if(art)art.removeAttribute('id');
+  lap.replaceChildren(c);lap.hidden=false;w.classList.add('lap');
+  img.hidden=true;img.removeAttribute('src');img.alt='';
+  zbox.querySelector('.zwm').innerHTML='';zbox.querySelector('.zcap').textContent=name||'';
+  zset(1,0,0);zbox.hidden=false;document.body.style.overflow='hidden'}
 function zclose(){if(zbox){zbox.hidden=true;document.body.style.overflow=''}}
 document.addEventListener('keydown',e=>{if(!zbox||zbox.hidden)return;if(e.key==='Escape')zclose();else if(e.key==='+'||e.key==='=')zby(1.5,0,0);else if(e.key==='-')zby(1/1.5,0,0);else if(e.key==='0')zset(1,0,0)});
 
 window.zopen=zopen;
 document.addEventListener('click',e=>{
   if(e.target.closest('.edit,.eb'))return;
+  const pl=e.target.closest('.lapmock[data-lap]');if(pl){zopenLap(pl,pl.dataset.name);return}
   const pz=e.target.closest('.pimg[data-zoom]');if(pz){zopen(pz.dataset.zoom,pz.dataset.name,true);return}
   const a=e.target.closest('a[data-view]');if(!a||a.dataset.video||document.body.classList.contains('textedit'))return;
   e.preventDefault();const im=a.querySelector('img');zopen(a.getAttribute('href'),im?im.alt:'',false);
 });
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('.pimg[data-zoom]'))zopen(e.target.dataset.zoom,e.target.dataset.name,true)});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.matches)return;
+  if(e.target.matches('.pimg[data-zoom]')){zopen(e.target.dataset.zoom,e.target.dataset.name,true);return}
+  if(e.target.matches('.lapmock[data-lap]'))zopenLap(e.target,e.target.dataset.name)});
 })();
 
 /* ---------- slider (LTR and RTL) ---------- */

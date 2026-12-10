@@ -6,26 +6,35 @@
 <section class="phero"><div class="wrap"><span class="script" data-ar="شغلنا">Our work</span><h1 data-ar="أعمالنا">Portfolio</h1>
 <p data-ar="تصميم ومحتوى وشراء إعلانات لبراندات في العقارات والشحن والتعليم واللايف ستايل.">Design, content and media buying for brands across real estate, shipping, education and lifestyle.</p></div></section>
 <section style="padding-top:20px"><div class="wrap">
-<div class="tabs" id="tabs" role="group" aria-label="Filter"></div>
+<div class="shoptools"><div class="tabs" id="tabs" role="group" aria-label="Filter"></div>
+<div class="viewsw" id="viewsw" role="group" aria-label="View"></div></div>
 <div class="grid" id="work"></div>
 <div class="loadmore" id="wmore"></div>
 </div></section>
 </main><script src="config.js"></script><script src="seed.js"></script><script src="app.js"></script>
 <script>
 /* 3 x 3 grid: 9 projects at a time, the next 9 load by themselves when you scroll down */
-let cf='all',WN=9;
+let cf='all',WN=9,pw='3x3';
+/* how many projects per row, remembered between visits the same way the shop remembers its view */
+const WBATCH={'3x3':9,'4x4':16,'5x5':25};
+try{pw=localStorage.getItem('portview')||'3x3'}catch(e){}
+if(!WBATCH[pw])pw='3x3';
 const vio=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){vio.unobserve(e.target);trackView(e.target.dataset.id)}}),{threshold:.6});
 const wcard=(w,i)=>{const cn=catName('work',w.cat);return '<article class="card work" data-k="work" data-id="'+esc(w.id)+'"><a data-view="'+esc(w.id)+'"'+(w.video?' data-video="'+esc(w.video)+'"':'')+' href="'+esc(w.img)+'" target="_blank" rel="noopener" aria-label="'+esc(L(w.name))+'"><img src="'+esc(thumb(w.img,innerWidth<760?360:560))+'" alt="'+esc(L(w.name))+'" loading="'+(i<9?'eager':'lazy')+'"'+(i<3?' fetchpriority="high"':'')+' decoding="async" onload="imgDone(this)" onerror="imgDone(this)">'+(w.video?'<span class="vplay">▶</span>':'')+'</a>'+(cn?'<span class="tag">'+esc(cn)+'</span>':'')+'<h3>'+esc(L(w.name))+'</h3><p>'+esc(L(w.desc))+'</p></article>'};
 const wlist=()=>DB.work.filter(w=>cf=='all'||w.cat==cf);
 function wdraw(){
   if(cf!=='all'&&!cats('work').some(c=>c.id===cf))cf='all';
   $('tabs').innerHTML=[['all',t('All','الكل')]].concat(cats('work').map(c=>[c.id,L(c.name)])).map(c=>'<button data-f="'+esc(c[0])+'" aria-pressed="'+(c[0]==cf)+'">'+esc(c[1])+'</button>').join('');
+  /* the same control as the shop: the column count sits beside the category chips */
+  $('viewsw').innerHTML='<span>'+t('View','العرض')+'</span>'+Object.keys(WBATCH).map(k=>'<button type="button" data-v="'+k+'" aria-pressed="'+(k===pw)+'" title="'+k+'">'+k.replace('x','×')+'</button>').join('');
+  $('work').className='grid v-'+pw;
   const l=wlist();$('work').innerHTML=l.slice(0,WN).map(wcard).join('');
   $('wmore').innerHTML=l.length>WN?'<span class="spin" aria-label="Loading"></span>':'';
   document.querySelectorAll('#work .card').forEach(c=>vio.observe(c));
   wio.unobserve($('wmore'));wio.observe($('wmore'));
 }
-const wio=new IntersectionObserver(es=>{if(es[0].isIntersecting&&DB&&wlist().length>WN){WN+=9;wdraw()}},{rootMargin:'500px'});
+const wio=new IntersectionObserver(es=>{if(es[0].isIntersecting&&DB&&wlist().length>WN){WN+=WBATCH[pw];wdraw()}},{rootMargin:'500px'});
 onContent(wdraw);
-$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){cf=b.dataset.f;WN=9;wdraw()}};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){cf=b.dataset.f;WN=WBATCH[pw];wdraw()}};
+$('viewsw').onclick=e=>{const b=e.target.closest('[data-v]');if(b){pw=b.dataset.v;try{localStorage.setItem('portview',pw)}catch(x){}WN=WBATCH[pw];wdraw()}};
 </script></body></html>
