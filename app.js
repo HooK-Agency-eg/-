@@ -239,6 +239,7 @@ window.ext=url=>{if(IN_APP)location.href=url;else window.open(url,'_blank')};
 const imgOk=f=>!f||/^image\/(png|jpe?g|webp)$/i.test(String(f.type||''));
 const imgBad=()=>t('This photo is in a format the shop cannot store. Choose a JPG or PNG photo (iPhone: Settings > Camera > Formats > Most Compatible).','الصورة دي بصيغة المتجر مش بيقدر يحفظها. اختار صورة JPG أو PNG (في الآيفون: الإعدادات > الكاميرا > الصيغ > الأكثر توافقًا).');
 const thumb=(u,w)=>/^https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+$/.test(String(u||''))?u+'=w'+w:u;
+
 /* shows a soft shimmer until a product / project photo has loaded */
 window.imgDone=i=>{const p=i.parentNode;if(p)p.classList.add('ld')};
 const IMGN={n:0,t:0},eager=(k=9)=>{if(!IMGN.t){IMGN.t=1;setTimeout(()=>{IMGN.n=0;IMGN.t=0},0)}return IMGN.n++<k?'eager':'lazy'};

@@ -90,14 +90,84 @@ function upCard(name,pos){
   return {done(good,txt){c.classList.remove('ind');c.classList.add(good?'ok':'bad');pc.textContent=good?'✓':'✕';
       u.style.width='100%';sm.textContent=txt||t('Uploaded','اترفع');setTimeout(()=>c.remove(),good?2400:7000)}};
 }
+/* every photo that goes up this session, so the side panel can show how far each one has got */
+const UPLOADS=[];let PENDING=0;
+/* photos picked in this session that have not been uploaded yet: local preview address -> the file itself */
+const PICKED=new Map();
+/* the browser reports how many of the bytes have actually left the machine, so a real percentage exists for
+   the transfer itself. What happens on the server after the bytes arrive cannot be measured from here, so
+   that part is never drawn as a number: it is its own step with a spinner. */
+function sendUpload(blob,onpct){
+  return new Promise((res,rej)=>{
+    const api=window.HOOK_API,xhr=new XMLHttpRequest();
+    xhr.upload.onprogress=e=>{if(e.lengthComputable&&onpct)onpct(Math.min(1,e.loaded/e.total))};
+    xhr.onerror=()=>rej(new Error(t('Network error','مشكلة في الاتصال')));
+    xhr.onload=()=>{
+      let j=null;try{j=JSON.parse(xhr.responseText)}catch(e){}
+      if(!j)return rej(new Error(t('Bad response','رد غير متوقع من السيرفر')));
+      const body=j.d||j;
+      if((j.s||xhr.status)>=400||body.error)return rej(new Error(errT(body.error||'Bad response')));
+      res(body);
+    };
+    if(api){
+      const fr=new FileReader();
+      fr.onerror=()=>rej(new Error(t('Could not read the file','معرفناش نقرا الملف')));
+      fr.onload=()=>{
+        const b64=String(fr.result).split(',')[1]||'';let tok='';
+        try{tok=sessionStorage.getItem('hooktok')||localStorage.getItem('hooktok')||''}catch(e){}
+        xhr.open('POST',api,true);xhr.setRequestHeader('content-type','text/plain;charset=utf-8');
+        xhr.send(JSON.stringify({route:'/api/admin/upload',method:'POST',body:{b64:b64},token:tok}));
+      };
+      fr.readAsDataURL(blob);
+    }else{xhr.open('POST','/api/admin/upload',true);xhr.send(blob)}
+  });
+}
+/* the side panel: the editor closes at once and this shows the photos, then the save, then done or what failed */
+const SP=(()=>{
+  const el=document.createElement('aside');el.className='savepanel';el.hidden=true;
+  el.setAttribute('role','status');el.setAttribute('aria-live','polite');
+  el.innerHTML='<div class="sphead"><b></b><button type="button" class="spx" aria-label="'+t('Close','إغلاق')+'">×</button></div>'
+   +'<div class="spbody"><div class="spphotos"></div><div class="spstep"><span class="spin"></span><span class="sptxt"></span></div><p class="spmsg"></p></div>'
+   +'<div class="spfoot"><button type="button" class="btn ghost sm spres" hidden></button></div>';
+  document.body.appendChild(el);
+  const q=s=>el.querySelector(s),head=q('.sphead b'),photos=q('.spphotos'),step=q('.spstep'),txt=q('.sptxt'),msg=q('.spmsg'),foot=q('.spfoot'),res=q('.spres');
+  let tick=null,restore=null;
+  const draw=()=>{
+    photos.innerHTML=UPLOADS.map(u=>'<div class="spu '+u.state+'"><span class="spun">'+esc(u.name)+'</span><span class="spup">'
+      +(u.state==='ok'?'✓':u.state==='bad'?'✕':u.pct+'%')+'</span><i><u style="width:'+(u.state==='ok'?100:u.pct)+'%"></u></i></div>').join('');
+  };
+  q('.spx').onclick=()=>SP.close();
+  res.onclick=()=>{const f=restore;SP.close();if(f)f()};
+  return {
+    open(title){el.hidden=false;document.body.classList.add('spopen');el.classList.remove('done','bad');
+      head.textContent=title||'';msg.textContent='';msg.className='spmsg';foot.hidden=true;res.hidden=true;restore=null;
+      step.hidden=false;draw();clearInterval(tick);tick=setInterval(draw,200)},
+    photos(){draw()},
+    saving(txt2){draw();step.hidden=false;txt.textContent=txt2||t('Saving the data','بيحفظ البيانات')},
+    done(txt2){clearInterval(tick);draw();step.hidden=true;el.classList.add('done');msg.className='spmsg ok';
+      msg.textContent=txt2||t('Saved','اتحفظ');foot.hidden=true;setTimeout(()=>{if(!el.hidden&&el.classList.contains('done'))SP.close()},4500)},
+    fail(text,draft){clearInterval(tick);draw();step.hidden=true;el.classList.add('bad');msg.className='spmsg bad';msg.textContent=String(text||'');
+      if(draft){restore=draft;res.hidden=false;res.textContent=t('Bring my data back','رجّع البيانات');foot.hidden=false}},
+    close(){el.hidden=true;document.body.classList.remove('spopen');clearInterval(tick)}
+  };
+})();
 async function upImage(file,mark,pos){
+  const rec={name:file.name||'image',pct:0,state:'run',msg:''};
+  UPLOADS.push(rec);if(UPLOADS.length>40)UPLOADS.shift();PENDING++;
   const card=upCard(file.name||'image',pos);
   try{
     const body=await(mark?burn(file):shrink(file));
-    const r=await fetch('/api/admin/upload',{method:'POST',body:body}),j=await jj(r);
-    if(!r.ok)throw new Error(errT(j.error||'Bad response'));
-    card.done(true,t('Uploaded','اترفع'));return j.path;
-  }catch(e){card.done(false,e.message||t('Upload failed, try again.','الرفع فشل، جرّب تاني.'));throw e}
+    let path='';
+    try{path=(await sendUpload(body,p=>{rec.pct=Math.round(p*100)})).path||''}
+    catch(err){
+      /* nothing left the machine, so the browser's progress channel is the problem: send it the old way, no number */
+      if(rec.pct===0){const r=await fetch('/api/admin/upload',{method:'POST',body:body}),j=await jj(r);if(!r.ok)throw new Error(errT(j.error||'Bad response'));path=j.path;rec.pct=100}
+      else throw err;
+    }
+    if(!path)throw new Error(t('Bad response','رد غير متوقع من السيرفر'));
+    rec.state='ok';rec.pct=100;card.done(true,t('Uploaded','اترفع'));return path;
+  }catch(e){rec.state='bad';rec.msg=e.message||'';card.done(false,e.message||t('Upload failed, try again.','الرفع فشل، جرّب تاني.'));throw e}
+  finally{PENDING--}
 }
 function poster(file){
   return new Promise(res=>{const v=document.createElement('video'),u=URL.createObjectURL(file);v.muted=true;v.playsInline=true;v.preload='metadata';
@@ -233,8 +303,8 @@ function autoPair(en,ar,multi,enBtnHost,arBtnHost){
   const mkb=(host,src,dst,from)=>{if(!host)return;const b=document.createElement('button');b.type='button';b.className='trb';b.textContent='🌐';b.title=t('Translate this from the other language','ترجم ده من اللغة التانية');b.onclick=()=>run(src,dst,from,true);host.appendChild(b)};
   mkb(enBtnHost,ar,en,'ar');mkb(arBtnHost,en,ar,'en');
 }
-function editor(kind,id){
-  const it=id||SINGLE.includes(kind)?find(kind,id):null,isNew=!it;
+function editor(kind,id,seed){
+  const rec=id||SINGLE.includes(kind)?find(kind,id):null,it=seed||rec,isNew=!rec;
   const form=document.createElement('form'),h=document.createElement('h3');
   h.textContent=(isNew?t('Add ','إضافة '):t('Edit ','تعديل '))+t(...TITLE[kind]);form.appendChild(h);
   form.appendChild(trToggle());
@@ -311,20 +381,18 @@ function editor(kind,id){
         write(a);el.dispatchEvent(new Event('input'))});
       el.addEventListener('input',()=>{const a=read(),c=String(el.value||'').trim();if(c&&a[0]!==c)write([c].concat(a.filter(u=>u!==c)))});
       const f=document.createElement('input');f.type='file';f.multiple=true;f.accept='image/png,image/jpeg,image/webp';
-      f.onchange=async()=>{const fs=[...f.files];if(!fs.length)return;
+      /* the photos stay on this device until he presses save: the dialog can close at once, and the panel on
+         the side shows each photo's real progress while it goes up */
+      f.onchange=()=>{const fs=[...f.files];if(!fs.length)return;
         const room=MAXGAL-read().length;
         if(room<=0){msg.className='msg err';msg.textContent=t('A product takes up to 8 photos.','المنتج بياخد 8 صور بالكتير.');f.value='';return}
         const take=fs.slice(0,room);f.value='';
-        ok.disabled=true;msg.className='msg';msg.textContent=t('Uploading the photos...','بيرفع الصور...');
         if(take[0])el.dispatchEvent(new CustomEvent('picked',{detail:take[0]}));
-        let done=0,failed=0;
-        for(let k=0;k<take.length;k++){
-          try{const u=await upImage(take[k],kind==='products',{i:k+1,n:take.length});const cur=read();if(cur.indexOf(u)<0)cur.push(u);write(cur);done++}
-          catch(e){failed++;msg.className='msg err';msg.textContent=((e&&e.message)||t('Upload failed','الرفع فشل'))+' · '+t('the photos already there are safe','الصور اللي موجودة زي ما هي')}
-        }
-        if(done){msg.className=failed?'msg err':'msg';msg.textContent=t('Photos added: ','الصور اتضافت: ')+done+(failed?' · '+t('failed','فشلت')+': '+failed:'')}
-        if(fs.length>take.length){msg.className='msg err';msg.textContent=t('A product takes up to 8 photos.','المنتج بياخد 8 صور بالكتير.')}
-        ok.disabled=false};
+        const cur=read();
+        take.forEach(file=>{const u=URL.createObjectURL(file);PICKED.set(u,file);if(cur.indexOf(u)<0)cur.push(u)});
+        write(cur);
+        msg.className='msg';msg.textContent=t('Photos ready: ','الصور جاهزة: ')+take.length+' · '+t('they upload when you press save','هتترفع لما تدوس حفظ');
+        if(fs.length>take.length){msg.className='msg err';msg.textContent=t('A product takes up to 8 photos.','المنتج بياخد 8 صور بالكتير.')}};
       drawG();
       w.append(el,hid,f,listEl);
     }
@@ -497,8 +565,34 @@ function editor(kind,id){
       try{data.imgs=inputs.imgs?JSON.parse(inputs.imgs.value||'[]'):[]}catch(e){data.imgs=[]}
     }
     const url=kind==='contact'?'/api/admin/contact':kind==='social'?'/api/admin/social':kind==='buttons'?`/api/admin/buttons/${id}`:`/api/admin/${kind}${id?'/'+id:''}`;
+    const method=id||SINGLE.includes(kind)?'PUT':'POST';
+    if(kind==='products'){
+      /* the dialog closes at once, and the panel on the side shows the photos going up, then the save itself.
+         If anything fails the panel keeps the data and offers it back, so nothing he typed is lost. */
+      const items=(()=>{try{const a=[],c=String(inputs.img?inputs.img.value:'').trim();if(c)a.push(c);(JSON.parse(inputs.imgs?inputs.imgs.value:'[]')||[]).forEach(u=>{if(u&&a.indexOf(u)<0)a.push(u)});return a}catch(e){return[]}})();
+      dlg.close();
+      SP.open(t('Saving the product','بيحفظ المنتج'));
+      try{
+        const up=[];
+        for(let i=0;i<items.length;i++){
+          const u=items[i];
+          if(PICKED.has(u)){SP.saving(t('Uploading the photos','بيرفع الصور')+' '+(i+1)+' / '+items.length);up.push(await upImage(PICKED.get(u),true,{i:i+1,n:items.length}))}
+          else up.push(u);
+        }
+        data.img=up[0]||'';data.imgs=up.slice(1);
+        SP.saving(t('Saving the data','بيحفظ البيانات'));
+        const r2=await req(url,method,data),j2=r2.j;
+        if(!r2.ok)throw new Error(errT(j2.error||'Error'));
+        await apply(j2);
+        items.forEach(u=>{if(PICKED.has(u)){PICKED.delete(u);try{URL.revokeObjectURL(u)}catch(e){}}});
+        SP.done(t('Saved. The product is updated.','اتحفظ. المنتج اتحدّث.'));
+      }catch(err){
+        SP.fail(err&&err.message?err.message:String(err),()=>editor(kind,id,data));
+      }
+      return;
+    }
     ok.disabled=true;msg.className='msg';msg.textContent=t('Saving...','بيحفظ...');
-    const r=await req(url,id||SINGLE.includes(kind)?'PUT':'POST',data),j=r.j;
+    const r=await req(url,method,data),j=r.j;
     if(r.ok){await apply(j);dlg.close()}else{ok.disabled=false;msg.className='msg err';msg.textContent=errT(j.error||'Error')}
   };
   dlg.className=kind==='products'?'prodedit':'';dlg.replaceChildren(form);dlg.showModal();

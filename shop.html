@@ -89,7 +89,7 @@ function draw(keep){
   $('deals').innerHTML=deals.length?'<div class="dealsband"><h2>'+t('Hot deals','عروض ساخنة')+'</h2><div class="'+gridCls(V)+'">'+deals.map((p,i)=>card(p,BEST.has(p.id),V,i)).join('')+'</div></div>':'';
   $('shop').className=gridCls(V);
   $('sq').placeholder=t('Search products, codes...','دوّر على منتج أو كود...');if($('sq').value!==SQ&&document.activeElement!==$('sq'))$('sq').value=SQ;
-  $('shop').innerHTML=REST.slice(0,N).map((p,i)=>card(p,BEST.has(p.id),V,i)).join('')||'<p style="opacity:.8">'+(words.length?t('No products match your search.','مفيش منتجات مطابقة للبحث.'):sc==='fav'?t('Tap ♥ on any product to keep it here.','دوس ♥ على أي منتج عشان يتحفظ هنا.'):t('Nothing here yet.','لسه مفيش حاجة هنا.'))+'</p>';
+  $('shop').innerHTML=REST.slice(0,N).map((p,i)=>card(p,BEST.has(p.id),V,i)).join('')||(deals.length||cu?'':'<p style="opacity:.8">'+(words.length?t('No products match your search.','مفيش منتجات مطابقة للبحث.'):sc==='fav'?t('Tap ♥ on any product to keep it here.','دوس ♥ على أي منتج عشان يتحفظ هنا.'):t('Nothing here yet.','لسه مفيش حاجة هنا.'))+'</p>');
   moreUI();
   clearInterval(timer);if(document.querySelector('.cd'))timer=setInterval(tick,1000);
 }

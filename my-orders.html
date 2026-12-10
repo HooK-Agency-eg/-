@@ -13,7 +13,8 @@ const ordSt=s=>({new:t('New','جديد'),confirmed:t('Confirmed','مؤكد'),don
 const dayOf=s=>String(s||'').slice(0,10);
 /* an order is still going while it is new or confirmed; done and cancelled are history */
 const ordLive=o=>o.status!=='done'&&o.status!=='cancelled';
-const THREAD=o=>'<div class="thread"><div class="oh"><b>'+esc(dayOf(o.at))+'</b>'+(o.extra&&o.extra.inv?'<b dir="ltr">'+esc(o.extra.inv)+'</b>':'')+'<span class="badge">'+esc(ordSt(o.status))+'</span><b class="ot">'+fm(o.total)+' '+cur()+'</b></div>'+(o.extra&&o.extra.ship&&o.extra.ship.custom?'<p class="adm" style="margin-top:6px">'+t('This total is the products only. The shipping to your place is agreed on WhatsApp.','الإجمالي ده للمنتجات بس. الشحن لمكانك بنتفق عليه على واتساب.')+'</p>':'')+'<ul class="tick" style="margin-top:8px">'+o.items.map(i=>'<li>'+esc(i.name)+' '+esc(lineTxt(i))+(i.disc?' <small>(-'+i.disc+'%)</small>':'')+' — '+fm(i.q*i.price)+' '+cur()+'</li>').join('')+'</ul>'+(o.extra&&o.extra.pay==='cod'&&o.extra.dep?'<p class="adm">'+t('Deposit 50% ','مقدم 50% ')+'<b>'+fm(o.extra.dep)+' '+cur()+'</b> · '+t('remaining on delivery ','والباقي عند الاستلام ')+'<b>'+fm(o.extra.due)+' '+cur()+'</b></p>':'')+(o.status==='confirmed'||o.status==='done'?'<p class="adm">'+t('Paid ','المدفوع ')+'<b>'+fm(+(o.extra&&o.extra.paid)||0)+' '+cur()+'</b> · '+t('Remaining ','الباقي ')+'<b>'+fm(o.total-(+(o.extra&&o.extra.paid)||0))+' '+cur()+'</b></p>':'')+(o.extra&&(o.extra.coupon||o.extra.ship||o.extra.pickup)?'<p class="adm">'+(o.extra.coupon?t('Coupon ','كوبون ')+'<b dir="ltr">'+esc(o.extra.coupon.code)+'</b> -'+fm(o.extra.discount)+' '+cur()+((o.extra.coupon.catNames||[]).length?' · '+t('on ','على ')+esc(o.extra.coupon.catNames.map(n=>L(n)).join('، ')):''):'')+(o.extra.coupon&&o.extra.ship?' · ':'')+(o.extra.ship?t('Shipping to ','الشحن لـ ')+esc(o.extra.ship.custom||L(o.extra.ship.regionName))+' +'+fm(o.extra.ship.fee)+' '+cur():(o.extra.pickup?t('Pickup from the branch, no shipping','استلام من الفرع، من غير شحن'):''))+'</p>':'')+((o.status==='new'||o.status==='confirmed')&&!(o.extra&&o.extra.pay==='cod')&&o.total-(+(o.extra&&o.extra.paid)||0)>0?payBox({id:o.id,total:o.total-(+(o.extra&&o.extra.paid)||0),receipt:o.extra&&o.extra.receipt}):'')+'<div class="mo-acts"><button class="btn ghost sm" type="button" data-re="'+esc(o.id)+'">'+t('Order again','اطلب تاني')+'</button></div></div>';
+const THREAD=o=>'<div class="thread"><div class="oh"><b>'+esc(dayOf(o.at))+'</b>'+(o.extra&&o.extra.inv?'<b dir="ltr">'+esc(o.extra.inv)+'</b>':'')+'<span class="badge">'+esc(ordSt(o.status))+'</span><b class="ot">'+fm(o.total)+' '+cur()+'</b></div>'+(o.extra&&o.extra.ship&&o.extra.ship.custom?'<p class="adm" style="margin-top:6px">'+t('This total is the products only. The shipping to your place is agreed on WhatsApp.','الإجمالي ده للمنتجات بس. الشحن لمكانك بنتفق عليه على واتساب.')+'</p>':'')+'<ul class="tick" style="margin-top:8px">'+o.items.map(i=>'<li>'+esc(i.name)+' '+esc(lineTxt(i))+(i.disc?' <small>(-'+i.disc+'%)</small>':'')+' — '+fm(i.q*i.price)+' '+cur()+'</li>').join('')+'</ul>'+(o.extra&&o.extra.pay==='cod'&&o.extra.dep?'<p class="adm">'+t('Deposit 50% ','مقدم 50% ')+'<b>'+fm(o.extra.dep)+' '+cur()+'</b> · '+t('remaining on delivery ','والباقي عند الاستلام ')+'<b>'+fm(o.extra.due)+' '+cur()+'</b></p>':'')+(o.status==='confirmed'||o.status==='done'?'<p class="adm">'+t('Paid ','المدفوع ')+'<b>'+fm(+(o.extra&&o.extra.paid)||0)+' '+cur()+'</b> · '+t('Remaining ','الباقي ')+'<b>'+fm(o.total-(+(o.extra&&o.extra.paid)||0))+' '+cur()+'</b></p>':'')+(o.extra&&(o.extra.coupon||o.extra.ship||o.extra.pickup)?'<p class="adm">'+(o.extra.coupon?t('Coupon ','كوبون ')+'<b dir="ltr">'+esc(o.extra.coupon.code)+'</b> -'+fm(o.extra.discount)+' '+cur()+((o.extra.coupon.catNames||[]).length?' · '+t('on ','على ')+esc(o.extra.coupon.catNames.map(n=>L(n)).join('، ')):''):'')+(o.extra.coupon&&o.extra.ship?' · ':'')+(o.extra.ship?t('Shipping to ','الشحن لـ ')+esc(o.extra.ship.custom||L(o.extra.ship.regionName))+' +'+fm(o.extra.ship.fee)+' '+cur():(o.extra.pickup?t('Pickup from the branch, no shipping','استلام من الفرع، من غير شحن'):''))+'</p>':'')+((o.status==='new'||o.status==='confirmed')&&!(o.extra&&o.extra.pay==='cod')&&o.total-(+(o.extra&&o.extra.paid)||0)>0?payBox({id:o.id,total:o.total-(+(o.extra&&o.extra.paid)||0),receipt:o.extra&&o.extra.receipt}):'')+'<div class="mo-acts"><button class="btn ghost sm" type="button" data-re="'+esc(o.id)+'">'+t('Order again','اطلب تاني')+'</button>'
+   +(ownerAcc()?'<button class="btn ghost sm del" type="button" data-odel="'+esc(o.id)+'">🗑 '+t('Delete','احذف')+'</button>':'')+'</div></div>';
 /* one group: a heading with its count, or a plain line when the group is empty */
 const grp=(rows,title,empty)=>'<div class="mo-grp">'+(rows.length
   ?'<h4 class="mo-h">'+title+'<span class="mo-n">'+rows.length+'</span></h4>'+rows.map(o=>THREAD(o)).join('')
@@ -26,6 +27,25 @@ function draw(){
      ?grp(ORDERS.filter(ordLive),t('Current orders','طلبات حالية'),t('No current orders right now.','مفيش طلبات حالية دلوقتي.'))
       +grp(ORDERS.filter(o=>!ordLive(o)),t('Previous orders','طلبات سابقة'),t('No previous orders yet.','مفيش طلبات سابقة لحد دلوقتي.'))
      :'<p style="opacity:.75">'+t('No orders yet. Your orders will appear here.','لسه معملتش أي طلب. طلباتك هتظهر هنا.')+'</p>')+'</div>';
+}
+/* only the owner's own account gets this button; the server refuses the delete for anyone else anyway */
+const ownerAcc=()=>!!(ME&&ME.role==='admin');
+/* deleting an order: a second, separate tap on purpose, and it says it cannot be undone */
+function askDelete(id){
+  const o=ORDERS.filter(x=>x.id===id)[0]||{},inv=(o.extra||{}).inv||id;
+  let d=document.getElementById('deldlg');
+  if(!d){d=document.createElement('dialog');d.id='deldlg';d.className='redlg';document.body.appendChild(d)}
+  d.innerHTML='<h3>'+t('Delete this order for good?','تحذف الطلب ده خالص؟')+'</h3>'
+   +'<p>'+t('Order ','الطلب ')+'<b dir="ltr">'+esc(inv)+'</b>'+t(' will be gone from طلباتي, from the orders list and from the counts. This cannot be undone.',' هيختفي من طلباتي ومن قايمة الطلبات ومن الأرقام. الخطوة دي مش هينفع ترجعها.')+'</p>'
+   +'<p class="msg err" id="delm"></p><div class="row"><button class="btn" type="button" id="delyes">'+t('Yes, delete it','احذفه نهائي')+'</button><button class="btn ghost" type="button" id="delno">'+t('Keep it','سيبه')+'</button></div>';
+  const close=()=>{try{d.close()}catch(e){d.removeAttribute('open')}};
+  d.querySelector('#delno').onclick=close;
+  d.querySelector('#delyes').onclick=async ev=>{const b=ev.currentTarget,m=d.querySelector('#delm');b.disabled=true;m.className='msg';m.textContent=t('Deleting...','بيحذف...');
+    try{const r=await fetch('/api/admin/orders/'+encodeURIComponent(id),{method:'DELETE'}),j=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(errT(j.error||'Error'));
+      ORDERS=ORDERS.filter(x=>x.id!==id);close();draw()}
+    catch(err){b.disabled=false;m.className='msg err';m.textContent=err.message}};
+  if(!d.open){try{d.showModal()}catch(e){d.setAttribute('open','')}}
 }
 async function loadOrders(){try{const r=await post('/api/account/orders',{});if(r.ok)ORDERS=(await r.json()).items||[]}catch(e){}}
 /* اطلب تاني: put this order's items back in the cart, on top of whatever is already there.
@@ -68,7 +88,8 @@ function reorderMsg(miss,part,added){
   d.querySelector('[data-ok]').onclick=()=>{try{d.close()}catch(e){d.removeAttribute('open')}if(cart.length)openCart()};
   if(!d.open){try{d.showModal()}catch(e){d.setAttribute('open','')}}
 }
-$('mo').addEventListener('click',e=>{const b=e.target.closest('[data-re]');if(b)reorder(b.dataset.re)});
+$('mo').addEventListener('click',e=>{const b=e.target.closest('[data-re]');if(b){reorder(b.dataset.re);return}
+  const x=e.target.closest('[data-odel]');if(x)askDelete(x.dataset.odel)});
 async function start(){if(ME)await loadOrders();draw()}
 if(window.AUTH_DONE)start();else document.addEventListener('auth',start);
 document.addEventListener('langchange',()=>{if(window.AUTH_DONE)draw()});
