@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Checkout | Hook</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css"></head><body>
+<main>
+<section class="phero"><div class="wrap"><span class="script" data-ar="آخر خطوة">Last step</span><h1 data-ar="تكميل الطلب">Checkout</h1>
+<p data-ar="راجع طلبك، اختار طريقة الدفع، وبعدها بنكمّل على واتساب.">Check your order, choose how you pay, then we finish on WhatsApp.</p></div></section>
+<section style="padding-top:10px"><div class="wrap" id="cowrap"><p>…</p></div></section>
+</main><script src="config.js"></script><script src="seed.js"></script><script src="app.js"></script><script src="custom.js"></script>
+<script>
+/* the checkout page: the cart, the delivery details, how the customer pays, then WhatsApp.
+   The order is saved on the server first (so it is in the dashboard and in the customer's account),
+   and the payment photo goes with it. */
+let SHOT=null,SHOTURL='',ADDR=null,SENT=null,BUSY=false,SHARED='';
+const money=n=>fm(n)+' '+cur();
+/* cash on delivery: half of the products total is paid before we confirm, the rest on delivery */
+const depOf=c=>Math.round((c.sub-c.disc-(c.auto||0))/2*100)/100;
+const payOn=()=>!!(DB&&DB.pay&&DB.pay.on&&(DB.pay.instapay||DB.pay.wallet));
+const hasIP=()=>!!(DB&&DB.pay&&DB.pay.instapay),hasW=()=>!!(DB&&DB.pay&&DB.pay.wallet);
+/* the three ways to pay, each on its own */
+const payName=p=>p==='cod'?t('cash on delivery','الدفع عند الاستلام'):p==='wallet'?t('mobile wallet','محفظة الموبايل'):t('InstaPay','إنستاباي');
+const payFix=p=>{if(p==='cod')return 'cod';if(p==='wallet')return hasW()?'wallet':(hasIP()?'instapay':'cod');if(p==='instapay')return hasIP()?'instapay':(hasW()?'wallet':'cod');return hasIP()?'instapay':(hasW()?'wallet':'cod')};
+const shipTxt=g=>g?L(g.name)+' · '+money(g.fee):'';
+
+/* ---------- the order text that goes to WhatsApp ---------- */
+function waText(o){
+  const lines=o.items.map(i=>'- '+i.name+(i.q>1?' × '+fm(i.q):'')+' — '+money(i.total));
+  const sh=o.ship;
+  return t('Hi Hook, I want to order:','أهلاً هوك، عايز أطلب:')+'\n'+lines.join('\n')
+   +'\n'+t('Subtotal','المجموع')+': '+money(o.subtotal)
+   +(o.discount?'\n'+t('Discount','الخصم')+(o.coupon?' ('+o.coupon+')':'')+(o.cpWhere?' '+t('on ','على ')+o.cpWhere+t(' only',' بس'):'')+': -'+money(o.discount):'')
+   +(sh?'\n'+t('Shipping','الشحن')+(sh.custom?' ('+t('custom place','مكان مخصوص')+')':'')+': '+(sh.custom?t('set after we agree','يتحدد بعد الاتفاق'):'+'+money(sh.fee)):'')
+   +(o.pickup?'\n'+t('Pickup from the branch','استلام من الفرع'):'')
+   +'\n'+(sh&&sh.custom?t('Total for the products (shipping not included)','الإجمالي للمنتجات (من غير الشحن)'):t('Total','الإجمالي'))+': '+money(o.total)
+   +'\n'+t('Order no.','رقم الطلب')+': '+o.inv
+   +'\n'+t('Payment','الدفع')+': '+payName(o.pay)
+   +(o.pay==='cod'&&o.dep?'\n'+t('Deposit 50% (paid):','مقدم 50% (مدفوع):')+' '+money(o.dep)+'\n'+t('Remaining on delivery:','الباقي عند الاستلام:')+' '+money(o.due):'')
+   +(o.receipt?'\n'+(o.pay==='cod'?t('Deposit photo (open it to check):','صورة تحويل المقدم (افتحها تتأكد):'):t('Payment photo (open it to check):','صورة الدفع (افتحها تتأكد):'))+'\n'+o.receipt:'')
+   +(o.ship?'\n'+o.ship.name+' · +'+o.ship.phone+'\n'+o.ship.line:'');
+}
+
+/* ---------- drawing ---------- */
+function draw(){
+  const box=$('cowrap');if(!box)return;
+  if(SENT){box.innerHTML=doneHTML();bindDone();return}
+  if(!DB){box.innerHTML='<div class="card"><p class="hint">'+t('Loading...','بيحمّل...')+'</p></div>';return}
+  if(!cart.length){box.innerHTML='<div class="card"><h3>'+t('Your cart is empty','السلة فاضية')+'</h3><p class="hint">'+t('Pick something from the shop and come back.','اختار حاجة من المتجر وارجع.')+'</p><p style="margin-top:14px"><a class="btn" href="shop.html">'+t('Go to the shop','روح للمتجر')+'</a></p></div>';return}
+  if(!ME){
+    const nx=encodeURIComponent('checkout.html');
+    box.innerHTML='<div class="card" style="max-width:640px;margin:auto"><span class="script">'+t('One step first','خطوة الأول')+'</span><h3>'+t('Sign in to finish your order','سجّل دخولك عشان نكمّل طلبك')+'</h3>'
+     +'<p class="hint">'+t('Your account keeps your address and your orders, and it is where your invoice goes.','حسابك بيحفظ عنوانك وطلباتك، وهو اللي بتتبعت عليه الفاتورة.')+'</p>'
+     +'<div class="row" style="margin-top:16px"><a class="btn" href="login.html?next='+nx+'">'+t('Sign in','تسجيل الدخول')+'</a><a class="btn ghost" href="login.html?next='+nx+'&new=1">'+t('Create an account','اعمل حساب جديد')+'</a></div></div>';
+    return;
+  }
+  if(!CK.name&&ME.name)CK.name=ME.name;
+  if(!CK.email&&ME.email)CK.email=ME.email;
+  if(ADDR&&!CK.address){
+    CK.name=CK.name||ADDR.name||'';CK.phone=CK.phone||ADDR.phone||'';CK.address=ADDR.address||'';
+    if(ADDR.region&&regions().some(g=>g.id===ADDR.region)){CK.region=ADDR.region;CK.ship=true}
+    if(ADDR.custom){CK.custom=true;CK.place=ADDR.custom;CK.ship=true}
+  }
+  const rgs=regions();if(rgs.length){if(shipReq())CK.ship=true}else CK.ship=false;
+  const c=calc(),dep=depOf(c),due=Math.round((c.total-dep)*100)/100,rg=[...rgs].sort((x,y)=>L(x.name).localeCompare(L(y.name),ar()?'ar':'en'));
+  CK.pay=payFix(CK.pay);
+  const payOpts=[];
+  if(hasIP())payOpts.push(['instapay','💳 '+t('InstaPay','إنستاباي'),t('Transfer to the InstaPay address, then upload its photo.','حوّل على عنوان إنستاباي، وبعدها ارفع صورة التحويل.')]);
+  if(hasW())payOpts.push(['wallet','📱 '+t('Mobile wallet','محفظة الموبايل'),t('Transfer to the wallet number, then upload its photo.','حوّل على رقم المحفظة، وبعدها ارفع صورة التحويل.')]);
+  payOpts.push(['cod','🛵 '+t('Cash on delivery','الدفع عند الاستلام'),t('You pay when you get it.','بتدفع لما تستلم.')]);
+  /* the address/number of a method is written inside that method, and only the chosen one shows it */
+  const payDet=v=>{
+    if(v==='instapay'&&DB.pay.instapay)return '<span class="paydet"><span>'+t('Send it to this InstaPay address','حوّل على عنوان إنستاباي ده')+'</span><b dir="ltr">'+esc(DB.pay.instapay)+'</b><button type="button" class="btn ghost sm" data-copy="'+esc(DB.pay.instapay)+'">'+t('Copy','نسخ')+'</button></span>';
+    if(v==='wallet'&&DB.pay.wallet)return '<span class="paydet"><span>'+t('Send it to this wallet number','حوّل على رقم المحفظة ده')+'</span><b dir="ltr">'+esc(DB.pay.wallet)+'</b><button type="button" class="btn ghost sm" data-copy="'+esc(DB.pay.wallet)+'">'+t('Copy','نسخ')+'</button></span>';
+    return ''};
+  const payBlock='<div class="payopts">'+payOpts.map(o=>'<label class="payopt'+(CK.pay===o[0]?' on':'')+'"><input type="radio" name="paym" value="'+o[0]+'"'+(CK.pay===o[0]?' checked':'')+'><span><b>'+o[1]+'</b><small>'+o[2]+'</small>'+(CK.pay===o[0]?payDet(o[0]):'')+'</span></label>').join('')+'</div>';
+
+  box.innerHTML='<div class="cogrid">'
+  +'<div class="col">'
+    /* 1 · what is in the cart */
+    +'<div class="card"><div class="oh"><h3 style="margin:0">1 · '+t('Your order','طلبك')+'</h3><a href="shop.html" class="btn ghost sm" style="margin-inline-start:auto">'+t('+ Add more','+ ضيف كمان')+'</a></div>'
+      +'<ul class="colist" id="cols">'+cart.map((i,n)=>{const p=prod(i.id),ol=optLabel(p,i),q=isPer(p)?fm(i.q)+' '+unitTxt(p.unit,i.q):fm(i.q);
+        return '<li><div class="coimg">'+(p.img?'<img src="'+esc(thumb(p.img,200))+'" alt="" loading="lazy">':'')+'</div><div class="coinfo"><b>'+esc(L(p.name))+'</b><small>'+esc(priceTxt(p,i.s,i.l))+(ol?' · '+esc(ol):'')+'</small><div class="qs"><button type="button" data-cq="'+n+'|-1" aria-label="-">−</button><span>'+esc(q)+'</span><button type="button" data-cq="'+n+'|1" aria-label="+">+</button><button type="button" class="rmv" data-crm="'+n+'">'+t('Remove','شيل')+'</button></div></div><b class="cprice">'+money(lineTotal(p,i.q,i.s,i.l,cartQ(i.id)))+'</b></li>'}).join('')+'</ul>'
+      +'<div class="cprow" style="margin-top:12px"><input id="ck-coupon" placeholder="'+t('Coupon code','كود الخصم')+'" value="'+esc(CP?CP.code:'')+'" dir="ltr" autocapitalize="characters"><button type="button" class="btn ghost" id="ck-apply">'+(CP?t('Remove','شيل'):t('Apply','طبّق'))+'</button></div><p class="msg" id="cpmsg"></p>'
+      +(AUTO.length&&!CP?'<p class="auto">🎁 '+AUTO.map(a=>t('Automatic offer ','عرض تلقائي ')+'<b dir="ltr">'+esc(a.code)+'</b> — '+money(a.amount)).join(' · ')+'</p>':'')
+    +'</div>'
+    /* 2 · delivery */
+    +'<div class="card"><h3>2 · '+t('Delivery','التوصيل')+'</h3>'
+      +(rg.length?(shipReq()
+        ?'<div class="shiplock"><b>🛵 '+t('Delivered to your address','التوصيل على عنوانك')+'</b><small>'+t('Delivery is part of every order.','التوصيل جزء من كل طلب.')+'</small></div>'
+        :'<label class="chk"><input type="checkbox" id="ck-ship"'+(CK.ship?' checked':'')+'><span>'+t('Deliver to my address','وصّلّي على عنواني')+'</span></label>'
+         +'<p class="hint">'+(CK.ship?t('Or uncheck it and collect from the branch, and the shipping comes off the total.','أو شيل العلامة وتستلم من الفرع، والشحن بيتشال من الإجمالي.'):t('You collect from the branch, so the shipping comes off the total.','هتستلم من الفرع، فالشحن بيتشال من الإجمالي.'))+'</p>'
+      ):'')
+      +'<div class="ckf" id="ck-fields"'+(CK.ship||rg.length?'':' hidden')+'>'
+        +'<label><span>'+t('Full name','الاسم بالكامل')+'</span><input id="ck-name" value="'+esc(CK.name)+'" autocomplete="name"></label>'
+        +'<label><span>'+t('Phone number','رقم التليفون')+'</span><input id="ck-phone" value="'+esc(CK.phone)+'" inputmode="tel" autocomplete="tel" dir="ltr"></label>'
+        +'<div id="ck-shiponly"'+(CK.ship?'':' hidden')+'>'
+        +'<label><span>'+t('Governorate','المحافظة')+'</span><select id="ck-region"><option value="">'+t('Choose...','اختار...')+'</option>'
+          +rg.map(g=>'<option value="'+esc(g.id)+'"'+(g.id===CK.region?' selected':'')+'>'+esc(L(g.name))+' — '+money(g.fee)+'</option>').join('')
+          +'<option value="__custom"'+(CK.custom?' selected':'')+'>'+t('My governorate is not listed — request custom shipping','محافظتي مش في القائمة — اطلب شحن مخصوص')+'</option></select></label>'
+        +'<div id="ck-custom"'+(CK.custom?'':' hidden')+'><label><span>'+t('Write the governorate or the place','اكتب المحافظة أو المكان')+'</span><input id="ck-place" value="'+esc(CK.place||'')+'" placeholder="'+t('e.g. Marsa Matrouh, or a village near Damanhour','مثلاً: مرسى مطروح، أو قرية جنب دمنهور')+'"></label><p class="hint">'+t('We will work out the shipping for it and message you before anything is sent.','هنحسب الشحن ونبعتلك قبل ما نبدأ التنفيذ.')+'</p></div>'
+        +'<label><span>'+t('Address in detail','العنوان بالتفصيل')+'</span><textarea id="ck-addr" rows="2" autocomplete="street-address">'+esc(CK.address)+'</textarea></label>'
+        +'</div>'
+        +'<label><span>'+t('Email (your invoice goes here)','الإيميل (الفاتورة بتتبعت عليه)')+'</span><input id="ck-email" type="email" value="'+esc(CK.email)+'" inputmode="email" autocomplete="email" dir="ltr"></label>'
+        +'<p class="hint">'+t('Saved to your account, so next time it is already filled in.','بتتحفظ في حسابك، فالمرة الجاية بتلاقيها مكتوبة.')+'</p>'
+      +'</div></div>'
+    /* 3 · payment */
+    +'<div class="card"><h3>3 · '+t('How you pay','طريقة الدفع')+'</h3>'+payBlock
+      +'<div id="depblock"'+(CK.pay==='cod'?'':' hidden')+'>'
+        +'<div class="depbox"><div class="sr"><span>'+t('Deposit 50% (before we confirm)','مقدم 50% (قبل ما نأكد)')+'</span><b>'+money(dep)+'</b></div>'
+        +'<div class="sr"><span>'+t('Remaining on delivery','الباقي عند الاستلام')+'</span><b>'+money(due)+'</b></div></div>'
+        +'<p class="hint">'+t('Send the 50% deposit on InstaPay or the wallet, then upload its photo here. The rest you pay to the courier, and the shipping is inside what you pay on delivery.','حوّل مقدم 50% على إنستاباي أو المحفظة، وبعدها ارفع صورة التحويل هنا. الباقي بتدفعه للمندوب، والشحن داخل في اللي بتدفعه عند الاستلام.')+'</p>'
+        +(payOn()?'<div class="depbox" style="border-style:dashed;margin-top:-2px">'
+          +(DB.pay.instapay?'<span class="paydet"><span>'+t('InstaPay','إنستاباي')+'</span><b dir="ltr">'+esc(DB.pay.instapay)+'</b><button type="button" class="btn ghost sm" data-copy="'+esc(DB.pay.instapay)+'">'+t('Copy','نسخ')+'</button></span>':'')
+          +(DB.pay.wallet?'<span class="paydet"><span>'+t('Wallet','محفظة')+'</span><b dir="ltr">'+esc(DB.pay.wallet)+'</b><button type="button" class="btn ghost sm" data-copy="'+esc(DB.pay.wallet)+'">'+t('Copy','نسخ')+'</button></span>':'')
+        +'</div>':'')
+      +'</div>'
+      +'<div id="paybox"'+(payOn()||CK.pay==='cod'?'':' hidden')+'>'
+        +(DB.pay&&L(DB.pay.note)?'<p class="hint">'+esc(L(DB.pay.note))+'</p>':'')
+        +(CK.ship&&CK.custom&&CK.pay!=='cod'?'<p class="hint" style="font-weight:600">'+t('Transfer the price of the products only. The shipping is agreed first, then you pay it.','حوّل تمن المنتجات بس. الشحن بنتفق عليه الأول وبعدها تدفعه.')+'</p>':'')
+        +'<label class="upbox" id="upbox"><input type="file" id="shot" accept="image/*" hidden>'
+          +'<span class="upicon">📷</span><b>'+(CK.pay==='cod'?t('Upload the deposit photo','ارفع صورة تحويل المقدم'):t('Upload the payment photo','ارفع صورة الدفع'))+'</b><small>'+(CK.pay==='cod'?t('A screenshot of the 50% deposit transfer is enough.','سكرين شوت تحويل المقدم 50% كفاية.'):t('A screenshot of the transfer is enough.','سكرين شوت التحويل كفاية.'))+'</small></label>'
+        +'<div id="shotpv" hidden><img id="shotimg" alt=""><div><b>'+t('Payment photo ready','صورة الدفع جاهزة')+'</b><br><button type="button" class="btn ghost sm" id="shotrm">'+t('Change it','غيّرها')+'</button></div></div>'
+        +'<p class="msg" id="shotmsg"></p>'
+      +'</div>'
+      +'<p class="hint" id="codnote"'+(CK.pay==='cod'?'':' hidden')+'>'+t('You pay the courier when it arrives.','بتدفع للمندوب لما يوصلك.')+'</p>'
+    +'</div>'
+  +'</div>'
+  /* the summary on the side */
+  +'<aside class="cosum card"><h3>'+t('Summary','الملخص')+'</h3>'
+    +'<div class="sr"><span>'+t('Items','الحاجات')+'</span><b>'+money(c.sub)+'</b></div>'
+    +(c.disc?'<div class="sr"><span>'+t('Coupon','كوبون')+' '+esc(CP.code)+(cpWhere(CP)?'<br><small>'+t('on ','على ')+esc(cpWhere(CP))+t(' only',' بس')+'</small>':'')+'</span><b>−'+money(c.disc)+'</b></div>':'')
+    +(c.auto?'<div class="sr"><span>🎁 '+t('Automatic offer','عرض تلقائي')+'</span><b>−'+money(c.auto)+'</b></div>':'')
+    +'<div class="sr" id="shipline"><span>'+t('Shipping','الشحن')+'</span><b>'+(CK.ship?(CK.custom?t('set after we agree','يتحدد بعد الاتفاق'):(CK.region?money(c.fee):t('Choose your governorate','اختار المحافظة'))):t('Pickup from the branch','استلام من الفرع'))+'</b></div>'
+    +'<div class="sr total"><span id="totlab">'+(CK.ship&&CK.custom?t('Total for the products','إجمالي المنتجات'):t('Total','الإجمالي'))+'</span><b>'+money(c.total)+'</b></div>'
+    +(CK.pay==='cod'?'<div class="sr dep"><span>'+t('Deposit 50% now','مقدم 50% دلوقتي')+'</span><b>'+money(dep)+'</b></div><div class="sr dep"><span>'+t('On delivery','عند الاستلام')+'</span><b>'+money(due)+'</b></div>':'')
+    +(CK.ship&&CK.custom?'<p class="hint" id="custnote">'+t('The shipping for your place is not in the list, so we agree it with you on WhatsApp before anything is paid.','الشحن لمكانك مش في القايمة، فبنتفق عليه معاك على واتساب قبل أي دفع.')+'</p>':'')
+    +'<button class="btn" id="go" style="width:100%;margin-top:14px">'+t('Confirm and send on WhatsApp','أكد الطلب وابعته على واتساب')+'</button>'
+    +'<p class="msg err" id="gerr"></p>'
+    +'<p class="hint">'+t('Your order is saved first, then WhatsApp opens with the order written out.','طلبك بيتحفظ الأول، وبعدها واتساب بيفتح والطلب مكتوب فيه.')+'</p>'
+  +'</aside></div>';
+  bind();
+}
+
+/* ---------- after the order ---------- */
+function doneHTML(){
+  const o=SENT;
+  return '<div class="card codone"><span class="script">'+t('Done','خلصنا')+'</span><h3>'+t('Order received!','وصلنا طلبك!')+'</h3>'
+   +'<p class="big">'+t('Order no.','رقم الطلب')+' <b dir="ltr">'+esc(o.inv)+'</b> · <b>'+money(o.total)+'</b></p>'
+   +'<p class="hint">'+t('We confirm it with you on WhatsApp.','هنأكده معاك على واتساب.')+'</p>'
+   +(o.pay==='cod'&&o.dep?'<div class="depbox"><div class="sr"><span>'+t('Deposit 50% (paid)','مقدم 50% (مدفوع)')+'</span><b>'+money(o.dep)+'</b></div><div class="sr"><span>'+t('Remaining on delivery','الباقي عند الاستلام')+'</span><b>'+money(o.due)+'</b></div></div>':'')
+   +(o.pay==='cod'?'':'<p class="hint">'+(o.receipt?t('Your payment photo is saved with the order. You can open it again any time from your orders page.','صورة الدفع محفوظة مع الطلب. تقدر تفتحها تاني في أي وقت من صفحة طلباتك.'):t('Send the payment photo with the message if you have it.','لو معاك صورة الدفع ابعتها مع الرسالة.'))+'</p>')
+   +(o.receipt?'<p><a class="btn ghost" href="'+esc(o.receipt)+'" target="_blank" rel="noopener">🧾 '+(o.pay==='cod'?t('Open the deposit photo','افتح صورة تحويل المقدم'):t('Open the payment photo','افتح صورة الدفع'))+'</a></p>':'')
+   +'<div class="row" style="margin-top:16px"><button class="btn" id="wa2">'+(o.pay==='cod'?t('Send the order on WhatsApp','ابعت الطلب على واتساب'):t('Send the order and the photo on WhatsApp','ابعت الطلب وصورة الدفع على واتساب'))+'</button>'
+   +'<a class="btn ghost" href="my-orders.html">'+t('My orders','طلباتي')+'</a><a class="btn ghost" href="shop.html">'+t('Keep shopping','كمّل تسوق')+'</a></div>'
+   +(o.pay!=='cod'&&SHOTURL?'<div class="shotkeep"><img src="'+esc(SHOTURL)+'" alt=""><div><b>'+t('Your payment photo','صورة الدفع')+'</b><br><small>'+t('If WhatsApp does not take it with the message, save it from here and send it in the chat.','لو واتساب ماخدهاش مع الرسالة، حمّلها من هنا وابعتها في الشات.')+'</small><br><a class="btn ghost sm" href="'+esc(SHOTURL)+'" download="hook-payment-'+esc(o.inv)+'.jpg">'+t('Save the photo','حمّل الصورة')+'</a></div></div>':'')
+   +(SHARED==='shared'?'<p class="msg">✓ '+t('WhatsApp opened with the order.','واتساب اتفتح والطلب معاه.')+'</p>':'')
+   +(SHARED==='failed'?'<p class="msg">'+t('If WhatsApp did not open, tap the button again.','لو واتساب مفتحش، دوس الزرار تاني.')+'</p>':'')
+   +'</div>';
+}
+function bindDone(){
+  const b=$('wa2');if(!b)return;
+  b.onclick=async()=>{
+    const o=SENT;if(!o)return;
+    const ok=await sendToWhatsApp(waText(o),SHOT);
+    if(!ok)window.open('https://wa.me/'+DB.contact.whatsapp+'?text='+encodeURIComponent(waText(o)),'_blank');
+  };
+}
+
+/* the honest path: a photo can only ride along through the phone's share sheet.
+   If the browser cannot share a file, WhatsApp opens with the text and the photo stays on the order. */
+/* inside the Android app the phone's share sheet is reached through the app itself, when the build has those two parts */
+async function appShare(file,text){
+  try{
+    const C=window.Capacitor,P=C&&C.Plugins;
+    if(!P||!P.Share||!P.Filesystem)return false;
+    const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result||'').split(',')[1]||'');fr.onerror=no;fr.readAsDataURL(file)});
+    if(!b64)return false;
+    const ext=(String(file.name||'').split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+    const w=await P.Filesystem.writeFile({path:'hook-pay-'+Date.now()+'.'+ext,data:b64,directory:'CACHE'});
+    await P.Share.share({text:text,files:[w.uri]});
+    return true;
+  }catch(e){return false}
+}
+async function sendToWhatsApp(text,file){
+  if(file){
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],text:text});SHARED='shared';return true}
+      catch(e){if(e&&e.name==='AbortError'){SHARED='shared';return true}}
+    }
+    if(await appShare(file,text)){SHARED='shared';return true}
+  }
+  return false;
+}
+
+/* ---------- binding ---------- */
+function bind(){
+  const box=$('cowrap');
+  box.querySelectorAll('[data-cq]').forEach(b=>b.onclick=()=>{const[n,d]=b.dataset.cq.split('|'),it=cart[+n],p=prod(it.id),nq=Math.round((it.q+ +d*stepOf(p))*100)/100;if(nq<minOf(p))cart.splice(+n,1);else it.q=Math.min(nq,isPer(p)?100000:99);saveCart()});
+  box.querySelectorAll('[data-crm]').forEach(b=>b.onclick=()=>{cart.splice(+b.dataset.crm,1);saveCart()});
+  const inp=(id,k)=>{const e=$(id);if(e)e.oninput=()=>{CK[k]=e.value;saveCK();if(k==='place'||k==='region')paintSum()}};
+  inp('ck-name','name');inp('ck-phone','phone');inp('ck-addr','address');inp('ck-email','email');inp('ck-place','place');
+  const sh=$('ck-ship');
+  if(sh)sh.onchange=()=>{CK.ship=sh.checked;saveCK();draw()};
+  const rgsel=$('ck-region');
+  if(rgsel)rgsel.onchange=()=>{const v=rgsel.value;CK.custom=v==='__custom';CK.region=v==='__custom'?'':v;saveCK();$('ck-custom').hidden=!CK.custom;paintSum()};
+  box.querySelectorAll('input[name=paym]').forEach(r=>r.onchange=()=>{CK.pay=r.value;saveCK();draw()});
+  const shot=$('shot');
+  if(shot)shot.onchange=()=>{const f=shot.files[0];if(!f)return;
+    if(!imgOk(f)){SHOT=null;shot.value='';$('shotmsg').className='msg err';$('shotmsg').textContent=imgBad();return}
+    if(SHOTURL)URL.revokeObjectURL(SHOTURL);
+    SHOT=f;SHOTURL=URL.createObjectURL(f);$('shotimg').src=SHOTURL;$('shotpv').hidden=false;$('upbox').hidden=true;$('shotmsg').textContent=''};
+  const srm=$('shotrm');if(srm)srm.onclick=()=>{SHOT=null;if(SHOTURL)URL.revokeObjectURL(SHOTURL);SHOTURL='';$('shotpv').hidden=true;$('upbox').hidden=false;if($('shot'))$('shot').value=''};
+  const ap=$('ck-apply');
+  if(ap)ap.onclick=async()=>{
+    if(CP){CP=null;draw();return}
+    const code=($('ck-coupon').value||'').trim();if(!code)return;
+    ap.disabled=true;cpUI(t('Checking...','بيتأكد...'));
+    try{const r=await post('/api/coupon',{code,items:cartItems()}),j=await r.json();
+      if(r.ok){CP=j;AUTO=j.auto||[];draw()}else cpUI(ordErr(j),true)}catch(x){cpUI(t('Could not check the coupon.','معرفناش نتأكد من الكوبون.'),true)}
+    ap.disabled=false;
+  };
+  const go=$('go');
+  if(go)go.onclick=submit;
+  paintSum();
+}
+function paintSum(){
+  const c=calc(),line=$('shipline');
+  if(line)line.innerHTML='<span>'+t('Shipping','الشحن')+'</span><b>'+(CK.ship?(CK.custom?t('set after we agree','يتحدد بعد الاتفاق'):(CK.region?money(c.fee):t('Choose your governorate','اختار المحافظة'))):t('Pickup from the branch','استلام من الفرع'))+'</b>';
+  const tot=document.querySelector('.cosum .sr.total b');if(tot)tot.textContent=money(c.total);
+  const lab=$('totlab');if(lab)lab.textContent=(CK.ship&&CK.custom)?t('Total for the products','إجمالي المنتجات'):t('Total','الإجمالي');
+}
+window.onCartChange=()=>{if(!BUSY)draw()};
+
+/* ---------- sending the order ---------- */
+async function submit(){
+  const err=$('gerr');err.textContent='';
+  const v=ckError();if(v){err.textContent=v;return}
+  if(CK.ship&&CK.custom&&!(CK.place||'').trim()){err.textContent=t('Write the governorate or the place you want it shipped to.','اكتب المحافظة أو المكان اللي عايز نشحن له.');return}
+  if(CK.pay==='cod'&&!SHOT){err.textContent=t('Upload the photo of the 50% deposit first.','ارفع صورة تحويل مقدم 50% الأول.');return}
+  BUSY=true;const btn=$('go'),lab=btn.textContent;btn.disabled=true;btn.textContent=t('Sending...','بيتبعت...');
+  let receipt='';/* the id of the private file, never a public link */
+  try{
+    if(SHOT){btn.textContent=t('Uploading the photo...','بيرفع الصورة...');receipt=await custUpload(SHOT,true)}
+  }catch(e){
+    BUSY=false;btn.disabled=false;btn.textContent=lab;
+    err.textContent=t('The photo did not upload. Try again, or send the order without it.','الصورة مترفعتش. جرّب تاني، أو ابعت الطلب من غيرها.');
+    return;
+  }
+  const body={items:cartItems(),coupon:CP?CP.code:'',lang:ar()?'ar':'en',email:(CK.email||'').trim(),pay:payFix(CK.pay),receiptId:receipt,
+    pickup:!CK.ship,name:(CK.name||'').trim(),phone:(CK.phone||'').trim(),
+    ship:CK.ship?{name:(CK.name||'').trim(),phone:(CK.phone||'').trim(),region:CK.custom?'custom':CK.region,custom:CK.custom?(CK.place||'').trim():'',address:(CK.address||'').trim(),email:(CK.email||'').trim()}:null};
+  let r=null,j={};
+  try{r=await post('/api/order',body);j=await r.json()}catch(x){}
+  btn.disabled=false;btn.textContent=lab;BUSY=false;
+  if(!r||!r.ok){err.textContent=r?ordErr(j):t('Could not send the order. Check your connection and try again.','معرفناش نبعت الطلب. اتأكد من النت وجرّب تاني.');return}
+  /* the order is on the server now */
+  const rg=regions().find(g=>g.id===CK.region);
+  const shipLine=body.ship?(CK.custom?(CK.place||'').trim()+' — '+(CK.address||'').trim():(rg?L(rg.name):'')+' — '+(CK.address||'').trim()):'';
+  SENT={id:j.id,inv:j.inv,total:j.total,subtotal:j.subtotal,discount:j.discount,pay:CK.pay,pickup:!CK.ship,coupon:CP?CP.code:'',cpWhere:CP?cpWhere(CP):'',dep:+(j.dep||0),due:+(j.due||0),
+    receipt:(j.receipt||''),items:cart.map(i=>{const p=prod(i.id);return{name:L(p.name),q:i.q,total:lineTotal(p,i.q,i.s,i.l,cartQ(i.id))}}),
+    ship:body.ship?{name:body.ship.name,phone:body.ship.phone,custom:CK.custom,fee:CK.custom?0:(rg?+rg.fee:0),line:shipLine}:null};
+  cart=[];CP=null;AUTO=[];CK.address='';saveCK();
+  try{localStorage.setItem(cartKey(),'[]');localStorage.removeItem('hookcart')}catch(x){}
+  try{localStorage.setItem('hooklast',JSON.stringify({id:j.id,inv:j.inv,at:Date.now()}))}catch(x){}
+  draw();
+  /* straight to WhatsApp with the photo when the phone allows it */
+  if(CK.pay!=='cod'){const ok=await sendToWhatsApp(waText(SENT),SHOT);if(!ok)SHARED='manual';draw();}
+  else {const ok=await sendToWhatsApp(waText(SENT),null);if(!ok)SHARED='manual';draw();}
+}
+
+/* ---------- start ---------- */
+async function loadAddr(){
+  if(!ME)return;
+  try{const r=await post('/api/account/address',{});if(r.ok){const j=await r.json();ADDR=j.address||null}}catch(e){}
+}
+async function start(){
+  if(!ME){draw();return}
+  await loadAddr();draw();loadAuto();
+}
+if(window.AUTH_DONE)start();else document.addEventListener('auth',start);
+document.addEventListener('langchange',()=>{if(window.AUTH_DONE&&!BUSY)draw()});
+</script></body></html>

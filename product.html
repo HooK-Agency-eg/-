@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Product | Hook</title>
+<link rel="stylesheet" href="style.css"></head><body>
+<main>
+<section style="padding-top:30px"><div class="wrap" id="pd"></div></section>
+<section style="padding-top:0"><div class="wrap" id="more"></div></section>
+</main><script src="config.js"></script><script src="seed.js"></script><script src="app.js"></script>
+<script>
+/* one product with all its details: options, quantity offers, demo (systems), laptop preview (stickers), reviews and similar products */
+const PID=new URLSearchParams(location.search).get('id')||'';
+let SZ='',LC='buy',REVS=null,MYST=5,LAP={x:50,y:45,w:38,dark:false};
+const lines=a=>(a||[]).map(x=>L(x)).filter(Boolean);
+/* more than one photo: the big one plus a strip of the rest, tap one to show it */
+/* the cover is always the big photo; the extra photos only fill the strip under it */
+const galOf=p=>{const a=[],c=(p&&p.img)||'';if(c)a.push(c);((p&&p.imgs)||[]).forEach(u=>{if(u&&a.indexOf(u)<0)a.push(u)});return a};
+function galHTML(p){
+  const imgs=galOf(p);if(!imgs.length)return '';
+  const main=imgs[0];
+  return '<div class="gal"><div class="pimg" id="gmain" data-zoom="'+esc(main)+'" data-name="'+esc(L(p.name))+'" role="button" tabindex="0"><img id="gimg" src="'+esc(thumb(main,1000))+'" alt="'+esc(L(p.name))+'" fetchpriority="high" decoding="async" onload="imgDone(this)" onerror="imgDone(this)">'+wmHTML(DB.watermark)+'<span class="zhint">⤢</span></div>'
+   +(imgs.length>1?'<div class="galthumbs" role="group" aria-label="'+t('Photos','الصور')+'">'+imgs.map((u,i)=>'<button type="button" data-gal="'+i+'"'+(i===0?' class="on"':'')+' aria-label="'+t('Photo','صورة')+' '+(i+1)+'"><img src="'+esc(thumb(u,200))+'" alt="" loading="lazy"></button>').join('')+'</div>':'')
+   +'</div>';
+}
+function copyBtn(v){return '<button type="button" class="btn ghost sm" data-copy="'+esc(v)+'">'+t('Copy','نسخ')+'</button>'}
+const purl=p=>'product.html?id='+encodeURIComponent(p.id);
+function siteLink(){const b=window.HOOK_SITE_URL||(IN_APP?'':location.href.replace(/[^\/]*$/,''));return b?b.replace(/\/?$/,'/')+purl({id:PID}):''}
+function laptopHTML(p){
+  const u=esc(thumb(p.img,500));
+  const cell=(k,w,r)=>'<div class="mock m-'+k+'"><div class="surf"><img class="mk" src="'+u+'" alt="" loading="lazy" decoding="async" draggable="false" data-keep style="--w:'+w+';--r:'+r+'"></div></div>';
+  return '<div class="card pdsec lapwrap"><h3>💻 '+t('See it on a laptop','شوفه على اللابتوب')+'</h3><p class="hint">'+t('Drag the sticker to move it, and change its size.','اسحب الستيكر عشان تحركه، وغيّر حجمه.')+'</p>'
+   +'<div class="laptop'+(LAP.dark?' dark':'')+'" id="lap"><div class="lid" id="lid"><img class="stk" id="stk" src="'+esc(thumb(p.img,500))+'" alt="" draggable="false" data-keep style="left:'+LAP.x+'%;top:'+LAP.y+'%;width:'+LAP.w+'%;transform:translate(-50%,-50%)"></div><div class="base"></div></div>'
+   +'<div class="lapctl"><label>'+t('Size','الحجم')+' <input type="range" id="lapw" min="8" max="70" value="'+LAP.w+'"></label><button type="button" class="btn ghost sm" id="lapc">'+(LAP.dark?t('Silver laptop','لابتوب فضي'):t('Black laptop','لابتوب أسود'))+'</button></div>'
+   +'<div class="mockstrip">'+cell('ph','58%','-5deg')+cell('nb','52%','-3deg')+cell('fl','48%','-6deg')+'</div></div>';
+}
+function revHTML(p){
+  const me=ME?REVS&&REVS.find(r=>r.mine):null;
+  return '<div class="card pdsec" id="revs"><h3>⭐ '+t('Reviews','آراء العملاء')+'</h3>'+starsHTML(p,1)
+   +(ME?'<form id="revf" style="margin-top:10px"><div class="starpick" role="radiogroup" aria-label="'+t('Your rating','تقييمك')+'">'+[1,2,3,4,5].map(n=>'<button type="button" data-st="'+n+'" class="'+(n<=MYST?'on':'')+'" aria-label="'+n+'">★</button>').join('')+'</div>'
+     +'<textarea id="revt" rows="2" maxlength="1000" placeholder="'+t('Write what you think (optional)','اكتب رأيك (اختياري)')+'"></textarea><button class="btn" style="margin-top:8px">'+t('Send my review','ابعت تقييمي')+'</button><p class="msg" id="revm"></p></form>'
+     :'<p class="hint" style="margin-top:8px"><a href="login.html?next='+encodeURIComponent(purl({id:PID}))+'">'+t('Sign in','سجّل دخول')+'</a> '+t('to write a review.','عشان تكتب تقييم.')+'</p>')
+   +'<div class="revs">'+(REVS===null?'<span class="spin"></span>':REVS.length?REVS.map(r=>'<div class="rev"><b>'+esc(r.name)+'</b>'+(r.verified?'<span class="vb">✓ '+t('bought it','اشترى المنتج')+'</span>':'')+' <span class="stars">'+'★'.repeat(r.stars)+'☆'.repeat(5-r.stars)+'</span>'+(r.text?'<p style="margin-top:4px">'+esc(r.text)+'</p>':'')+'<small style="opacity:.7">'+esc(String(r.at).slice(0,10))+'</small>'+(can('products.edit')?' <button type="button" class="btn ghost sm" data-delrev="'+esc(r.id)+'">'+t('Delete','امسح')+'</button>':'')+'</div>').join(''):'<p class="hint">'+t('No reviews yet. Be the first!','لسه مفيش تقييمات. كن أول واحد!')+'</p>')+'</div></div>';
+}
+function relHTML(p){
+  const all=DB.products.map(x=>withCat(pdef(x))).filter(x=>x.id!==p.id&&!allOut(x));
+  const same=all.filter(x=>p.sub&&x.sub===p.sub),cat=all.filter(x=>x.cat===p.cat&&!same.includes(x)),list=same.concat(cat).sort((a,b)=>(b.sub===p.sub)-(a.sub===p.sub)||b.sold-a.sold).slice(0,10);
+  if(!list.length)return '';
+  return '<div class="card pdsec"><h3>'+t('You may also like','ممكن يعجبك كمان')+'</h3><div class="relgrid">'+list.map(x=>'<a href="'+purl(x)+'">'+(x.img?'<img src="'+esc(thumb(x.img,300))+'" alt="" loading="lazy" decoding="async">':'')+'<div>'+esc(L(x.name))+'<b>'+fm(optPrice(x,'',x.kind==='system'&&x.license==='both'?'buy':''))+' '+cur()+'</b></div></a>').join('')+'</div></div>';
+}
+function draw(){
+  const box=$('pd'),p=prod(PID);
+  if(!p){box.innerHTML='<div class="card"><p>'+t('This product is not available.','المنتج ده مش متاح.')+'</p><p style="margin-top:12px"><a class="btn" href="shop.html">'+t('Back to the shop','ارجع للمتجر')+'</a></p></div>';$('more').innerHTML='';return}
+  document.title=L(p.name)+' | Hook';
+  const sys=p.kind==='system',on=discOn(p),per=isPer(p);
+  if(p.sizes.length&&!p.sizes.some(z=>z.n===SZ)){const f=p.sizes.find(z=>{const s=zStock(p,z.n);return s===null||s>0});SZ=(f||p.sizes[0]).n}
+  if(sys&&p.license!=='both')LC=p.license;
+  const left=zStock(p,SZ),out=left!==null&&left<=0;
+  const price=optPrice(p,SZ,LC),base=baseOf(p,SZ,LC),lic=licFor(p,LC),cat=catOf(p.cat),sub=subName(p.cat,p.sub);
+  const feats=lines(p.items),bens=lines(p.benefits),specs=lines(p.specs),long=L(p.long);
+  /* the answers the editor asked for this kind of product (size, material, pages...) */
+  const qaRows=(p.qa||[]).map(x=>x&&x.q&&x.v?[L(x.q),L(x.v)]:null).filter(x=>x&&x[0]&&x[1]);
+  box.innerHTML='<p style="margin-bottom:14px"><a href="shop.html">'+t('Shop','المتجر')+'</a>'+(cat?' › <a href="shop.html?cat='+encodeURIComponent(cat.id)+'">'+esc(L(cat.name))+'</a>':'')+(sub?' › <a href="shop.html?cat='+encodeURIComponent(cat.id)+'&sub='+encodeURIComponent(p.sub)+'">'+esc(sub)+'</a>':'')+'</p>'
+   +'<div class="pdp"><div>'+galHTML(p)+'</div>'
+   +'<div class="card" data-k="products" data-id="'+esc(p.id)+'">'
+     +(L(p.tag)?'<span class="tag">'+esc(L(p.tag))+'</span>':'')
+     +'<h1 style="font-size:clamp(1.8rem,4vw,2.6rem);color:var(--cfg)">'+esc(L(p.name))+'</h1>'
+     +'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0">'+starsHTML(p)+favBtn(p.id)+'<button type="button" class="btn ghost sm sharebtn" id="share">↗ '+t('Share','شارك')+'</button></div>'
+     +(L(p.spec)?'<p class="spec">'+esc(L(p.spec))+'</p>':'')
+     +(L(p.desc)?'<p style="margin-top:10px">'+esc(L(p.desc))+'</p>':'')
+     +(sys&&p.license==='both'?'<div class="licpick" role="radiogroup"><label><input type="radio" name="lic" value="buy"'+(LC==='buy'?' checked':'')+'> '+t('Buy once','شراء مرة واحدة')+' · '+fm(optPrice(p,SZ,'buy'))+' '+cur()+'</label><label><input type="radio" name="lic" value="rent"'+(LC==='rent'?' checked':'')+'> '+t('Rent','إيجار')+' · '+fm(optPrice(p,SZ,'rent'))+' '+cur()+' / '+perTxt(p)+'</label></div>':(sys?'<p class="lic">'+esc(licTxt(p))+'</p>':''))
+     +(p.sizes.length?'<label style="margin-top:8px"><span>'+t('Size','المقاس')+'</span><select id="szsel">'+p.sizes.map(z=>{const s=zStock(p,z.n),zo=s!==null&&s<=0;return '<option value="'+esc(z.n)+'"'+(z.n===SZ?' selected':'')+(zo?' disabled':'')+'>'+esc(z.n)+(+z.p>0?' - '+fm(optPrice(p,z.n,LC))+' '+cur():'')+(zo?' ('+t('sold out','خلص')+')':'')+'</option>'}).join('')+'</select></label>':'')
+     +'<div class="price" style="margin:12px 0">'+(on?'<s>'+fm(base)+'</s> ':'')+fm(price)+' '+cur()+'<small style="font-size:.9rem;font-weight:600"> '+(sys?(lic==='rent'?'/ '+perTxt(p):t('one-time','مرة واحدة')):per?'/ '+unitTxt(p.unit,1):esc(L(p.per)))+'</small>'+(on?' <span class="dbadge" style="position:static">-'+discPct(p)+'%</span>':'')+'</div>'
+     +(p.tiers&&p.tiers.length?'<p class="tiers">📦 '+t('Buy more, pay less: ','كل ما تاخد أكتر تدفع أقل: ')+esc(tierTxt(p))+'</p>':'')
+     +(out?'<p class="stk out">'+t('Out of stock','خلص من المخزون')+'</p>':(left!==null&&left<=5?'<p class="stk">'+t('Only ','فاضل ')+fm(left)+' '+t('left','بس')+'</p>':''))
+     +(!sys&&!out?'<div class="qty"><button type="button" data-d="-1">−</button><input id="qty" type="number" inputmode="decimal" value="'+minOf(p)+'" min="'+minOf(p)+'" step="'+stepOf(p)+'"'+(left!==null?' max="'+left+'"':'')+'><span>'+(per?unitTxt(p.unit,2):t('pcs','قطعة'))+'</span><button type="button" data-d="1">+</button></div><p class="hint" id="qtot"></p>':'')
+     +'<div class="btns" style="margin-top:12px"><button class="btn" id="add"'+(out?' disabled':'')+'>'+(out?t('Out of stock','خلص'):sys?(lic==='rent'?t('Rent it','استأجره'):t('Buy it','اشتريه')):p.kind==='course'?t('Enroll','اشترك'):t('Add to cart','ضيف للسلة'))+'</button>'
+       +(cat&&cat.custom&&cat.custom.on?'<a class="btn ghost" href="shop.html?cat='+encodeURIComponent(cat.id)+'">'+(sys?t('Need one made for you?','عايز نظام مخصوص ليك؟'):t('Order your own design','اطلب تصميمك الخاص'))+'</a>':'')+'</div>'
+     +(sys&&p.demoUrl?'<div class="demobox"><b>▶ '+t('Try it before you buy','جرّبه قبل ما تشتري')+'</b><div class="drow"><span>'+t('Link','الرابط')+'</span><b dir="ltr">'+esc(p.demoUrl)+'</b></div>'+(p.demoUser?'<div class="drow"><span>'+t('Username','اليوزر')+'</span><b dir="ltr">'+esc(p.demoUser)+'</b>'+copyBtn(p.demoUser)+'</div>':'')+(p.demoPass?'<div class="drow"><span>'+t('Password','الباسورد')+'</span><b dir="ltr">'+esc(p.demoPass)+'</b>'+copyBtn(p.demoPass)+'</div>':'')+'<p class="hint" style="margin-top:6px">'+t('Please do not change the demo password.','لو سمحت ما تغيّرش باسورد التجربة.')+'</p><button class="btn" type="button" id="demo">'+t('Open the demo','افتح التجربة')+'</button></div>':'')
+   +'</div></div>'
+   +(catType(p.cat)==='sticker'&&p.img?laptopHTML(p):'')
+   +(long?'<div class="card pdsec"><h3>'+(sys?t('About the system','عن النظام'):t('Description','الوصف'))+'</h3><p style="white-space:pre-wrap;max-width:none">'+esc(long)+'</p></div>':'')
+   +(feats.length?'<div class="card pdsec"><h3>'+(sys?t('Features','المميزات'):t('What you get','هتاخد إيه'))+'</h3><ul class="tick">'+feats.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')
+   +(bens.length?'<div class="card pdsec"><h3>'+t('What it gives you','بيوفّرلك إيه')+'</h3><ul class="tick">'+bens.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')
+   +((specs.length||qaRows.length)?'<div class="card pdsec"><h3>'+t('Specifications','الخصائص والمواصفات')+'</h3><table class="spect">'+specs.map(x=>{const i=x.indexOf(':');return '<tr>'+(i>0?'<td>'+esc(x.slice(0,i))+'</td><td>'+esc(x.slice(i+1).trim())+'</td>':'<td colspan="2">'+esc(x)+'</td>')+'</tr>'}).join('')+qaRows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table></div>':'');
+  drawMore(p);qtot();lapWire();
+}
+function drawMore(p){p=p||prod(PID);if(p)$('more').innerHTML=revHTML(p)+relHTML(p)}
+/* the total updates while you change the quantity, with the quantity offer when it applies */
+function qtot(){const p=prod(PID),q=$('qty'),o=$('qtot');if(!p||!q||!o)return;const n=+q.value||minOf(p),tq=n+cartQ(p.id),d=tierOf(p,tq);
+  o.innerHTML=n>1||d?t('Total: ','الإجمالي: ')+'<b>'+fm(lineTotal(p,n,SZ,LC,tq))+' '+cur()+'</b>'+(d?' · <b class="tierok">-'+d+'%</b>':''):''}
+/* the sticker on the laptop: drag it with a finger or the mouse */
+/* the sticker can never hang off the screen: the position is held inside the lid for the current size */
+function lapClamp(){
+  const s=$('stk');if(!s)return;const hw=LAP.w/2+2,hw2=100-LAP.w/2-2;
+  LAP.x=Math.max(hw,Math.min(hw2,LAP.x));LAP.y=Math.max(hw+2,Math.min(100-hw-2,LAP.y));
+  s.style.left=LAP.x+'%';s.style.top=LAP.y+'%';s.style.width=LAP.w+'%';
+}
+function lapWire(){
+  const lid=$('lid'),s=$('stk');if(!lid||!s)return;let drag=null;lapClamp();
+  s.onpointerdown=e=>{drag={id:e.pointerId};s.setPointerCapture(e.pointerId);e.preventDefault()};
+  s.onpointermove=e=>{if(!drag)return;const r=lid.getBoundingClientRect();LAP.x=(e.clientX-r.left)/r.width*100;LAP.y=(e.clientY-r.top)/r.height*100;lapClamp()};
+  s.onpointerup=s.onpointercancel=()=>{drag=null};
+}
+async function loadRevs(){
+  try{const r=await post('/api/reviews',{pid:PID}),j=await r.json();REVS=r.ok?(j.items||[]):[]}catch(e){REVS=[]}
+  if(ME)REVS.forEach(x=>{if(x.name===(ME.name||ME.username))x.mine=1});drawMore();
+}
+let tracked=false;
+onContent(()=>{draw();if(!tracked&&prod(PID)){tracked=true;post('/api/track',{k:'pview',id:PID}).catch(()=>{});loadRevs()}});
+document.addEventListener('auth',()=>{if(DB)drawMore()});
+document.addEventListener('change',e=>{if(e.target.id==='szsel'){SZ=e.target.value;draw()}if(e.target.name==='lic'){LC=e.target.value;draw()}});
+document.addEventListener('input',e=>{if(e.target.id==='qty')qtot();if(e.target.id==='lapw'){LAP.w=+e.target.value;lapClamp()}});
+document.addEventListener('submit',async e=>{if(e.target.id!=='revf')return;e.preventDefault();const m=$('revm'),b=e.target.querySelector('button.btn');b.disabled=true;m.className='msg';m.textContent=t('Sending...','بيتبعت...');
+  try{const r=await post('/api/account/review',{pid:PID,stars:MYST,text:$('revt').value}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(errT(j.error||'Error'));
+    const p=DB.products.find(x=>x.id===PID);if(p)p.rating=j.rating;REVS=null;drawMore();loadRevs()}
+  catch(x){b.disabled=false;m.className='msg err';m.textContent=x.message}});
+document.addEventListener('click',async e=>{
+  const q=e.target.closest('.qty button');if(q){const i=$('qty'),st=+i.step||1,mn=+i.min||0,mx=i.max?+i.max:1e9;i.value=Math.min(mx,Math.max(mn,Math.round((+i.value+ +q.dataset.d*st)*100)/100));qtot();return}
+  if(e.target.id==='add'){addToCart(PID,$('qty')?+$('qty').value:1,{s:SZ,l:LC});qtot();return}
+  if(e.target.id==='demo'){const p=prod(PID);if(p)ext(p.demoUrl);return}
+  if(e.target.id==='lapc'){LAP.dark=!LAP.dark;draw();return}
+  const gt=e.target.closest('[data-gal]');
+  if(gt){const p=prod(PID),imgs=galOf(p),u=imgs[+gt.dataset.gal];if(u){const gi=$('gimg'),gm=$('gmain');if(gi)gi.src=thumb(u,1000);if(gm)gm.dataset.zoom=u;document.querySelectorAll('[data-gal]').forEach(b=>b.classList.toggle('on',b===gt))}return}
+  const st=e.target.closest('[data-st]');if(st){MYST=+st.dataset.st;document.querySelectorAll('[data-st]').forEach(b=>b.classList.toggle('on',+b.dataset.st<=MYST));return}
+  const dr=e.target.closest('[data-delrev]');if(dr){if(!confirm(t('Delete this review?','تمسح التقييم ده؟')))return;const r=await fetch('/api/admin/reviews/'+dr.dataset.delrev,{method:'DELETE'});if(r.ok){const j=await r.json().catch(()=>null);if(j&&j.content){DB=j.content;try{localStorage.setItem('hookdb',JSON.stringify(DB))}catch(x){}}loadRevs()}return}
+  if(e.target.closest('#share')){const p=prod(PID);if(!p)return;const url=siteLink(),text=L(p.name)+' - '+fm(optPrice(p,SZ,LC))+' '+cur();
+    if(navigator.share){try{await navigator.share(url?{title:L(p.name),text,url}:{title:L(p.name),text})}catch(x){}return}
+    ext('https://wa.me/?text='+encodeURIComponent(text+(url?'\n'+url:'')))}
+});
+</script></body></html>

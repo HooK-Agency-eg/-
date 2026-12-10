@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Activity log | Hook</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css"></head><body>
+<main>
+<section class="phero"><div class="wrap"><span class="script" data-ar="الإدارة">Admin</span><h1 data-ar="سجل النشاط">Activity log</h1></div></section>
+<section style="padding-top:20px"><div class="wrap" id="dash"><p>…</p></div></section>
+</main><script src="config.js"></script><script src="seed.js"></script><script src="app.js"></script><script src="admin-ui.js"></script>
+<script>
+
+let LOG=null,LQ='',LU='';
+/* اسم العملية بالعربي زي باقي الأدمن */
+const LACT={
+ 'order.create':['New order','طلب جديد'],'order.deleted':['Order deleted','حذف طلب'],'order.update':['Order changed','تغيير حالة طلب'],
+ 'orders.create':['New order','طلب جديد'],'orders.update':['Order changed','تغيير حالة طلب'],'orders.delete':['Order deleted','حذف طلب'],
+ 'coupon.used':['Coupon used','استخدام كوبون'],'coupons.create':['New coupon','كوبون جديد'],'coupons.update':['Coupon changed','تعديل كوبون'],'coupons.delete':['Coupon deleted','حذف كوبون'],
+ 'products.create':['New product','منتج جديد'],'products.update':['Product changed','تعديل منتج'],'products.delete':['Product deleted','حذف منتج'],
+ 'work.create':['New project','مشروع جديد'],'work.update':['Project changed','تعديل مشروع'],'work.delete':['Project deleted','حذف مشروع'],
+ 'clients.create':['New client','عميل جديد'],'clients.update':['Client changed','تعديل عميل'],'clients.delete':['Client deleted','حذف عميل'],
+ 'categories.create':['New section','قسم جديد'],'categories.update':['Section changed','تعديل قسم'],'categories.delete':['Section deleted','حذف قسم'],
+ 'catdisc.update':['Section discount','خصم قسم'],'shipping.update':['Shipping changed','تعديل شحن'],'pay.update':['Payment methods','طرق الدفع'],
+ 'watermark.update':['Watermark','الواترمارك'],'texts.update':['Page text','تعديل نص'],'images.update':['Page image','تعديل صورة'],
+ 'social.update':['Social links','لينكات السوشيال'],'contact.update':['Contact details','بيانات التواصل'],'buttons.update':['Button','تعديل زرار'],
+ 'accounts.create':['New account','حساب جديد'],'accounts.update':['Permissions changed','تغيير صلاحيات'],'accounts.delete':['Account deleted','حذف حساب'],
+ 'auth.login':['Signed in','تسجيل دخول'],'reviews.update':['Review','تقييم'],'requests.update':['Custom request','طلب خاص']};
+const LACTTXT=a=>{const x=LACT[a];if(x)return t(x[0],x[1]);
+  const q=String(a||'').split('.'),g=q[0],v=q[1];
+  const GN={orders:'طلب',products:'منتج',coupons:'كوبون',accounts:'حساب',shipping:'شحن',work:'مشروع',clients:'عميل',categories:'قسم',texts:'نص',images:'صورة',social:'سوشيال',contact:'تواصل',buttons:'زرار',reviews:'تقييم',requests:'طلب خاص'};
+  const V={create:'جديد',update:'تعديل',delete:'حذف',used:'استخدام',login:'تسجيل دخول'};
+  return (GN[g]||g)+(v?' · '+(V[v]||v):'')};
+/* التفاصيل بقت مكتوبة بالعربي من السيرفر، وبنشيل أي أثر إنجليزي قديم */
+const LDET=d=>String(d||'').replace(/\(rebuilt from the orders sheet\)/ig,'').replace(/^paid /,'مدفوع ').replace(/\bEGP\b/g,'ج.م').replace(/\bitems?\b/g,'حاجة').trim();
+function logTable(){
+  const q=LQ.trim().toLowerCase(),list=LOG.filter(x=>(!LU||x.user===LU)&&(!q||(x.action+' '+x.target+' '+x.detail+' '+x.user).toLowerCase().includes(q)));
+  $('ltab').innerHTML=list.length?tbl([t('When','الوقت'),t('Who','مين'),t('Action','العملية'),t('Details','التفاصيل')],list.map(x=>'<tr><td class="nw">'+esc(ago(x.at))+'</td><td>'+esc(x.user)+'</td><td><b>'+esc(LACTTXT(x.action))+'</b></td><td>'+esc(LDET(x.detail))+'<br><small style="opacity:.6">'+esc(x.target)+'</small></td></tr>')):empty('Nothing matches this filter.','مفيش حاجة مطابقة للفلتر ده.');
+}
+adminPage('log.view',async body=>{
+  const draw=async()=>{
+    body.innerHTML='<p>…</p>';
+    let r=null,msg='';
+    try{ r=await api('/api/admin/log','POST',{}) }catch(e){ msg=t('Could not reach the server.','معرفناش نوصل للسيرفر.') }
+    if(!r||!r.ok){
+      /* a failed load must never look like "no activity" */
+      body.innerHTML='<div class="card"><h3 style="margin-top:0">'+t('Activity log','سجل النشاط')+'</h3><p class="msg err">'+esc(msg||errT((r&&r.j&&r.j.error)||'Error'))+'</p><p class="hint">'+t('The list did not load. This is not the same as "no activity".','القايمة محمّلتش. ده مش معناه إن مفيش نشاط.')+'</p><button class="btn" id="lretry">'+t('Try again','جرّب تاني')+'</button></div>';
+      $('lretry').onclick=draw;return;
+    }
+    LOG=r.j.items||[];
+    if(!LOG.length){
+      body.innerHTML='<div class="card"><h3 style="margin-top:0">'+t('Activity log','سجل النشاط')+'</h3>'
+       +'<p style="font-weight:700">'+t('Nothing recorded yet.','لسه مفيش عمليات مسجّلة.')+'</p>'
+       +'<p class="hint">'+t('The log starts recording once this version of the server is live: new orders, a change to an order, a deleted order, product and section edits, coupons, staff and permissions, and sign-ins. It does not go back over activity from before.','السجل بيبدأ يسجّل من أول ما النسخة دي من السيرفر تتفعّل: الطلبات الجديدة، أي تغيير في طلب، حذف طلب، تعديل منتج أو قسم، الكوبونات، الموظفين والصلاحيات، وتسجيل الدخول. ومش بيرجع يسجّل اللي فات.')+'</p>'
+       +'<button class="btn ghost" id="lretry">'+t('Check again','اتأكد تاني')+'</button></div>';
+      $('lretry').onclick=draw;return;
+    }
+    const users=[...new Set(LOG.map(x=>x.user))];
+    body.innerHTML='<div class="card"><div class="oh" style="margin-bottom:12px"><h3 style="margin:0">'+t('Activity log (last 500 actions)','سجل النشاط (آخر 500 عملية)')+' <small style="opacity:.6">('+LOG.length+')</small></h3><select id="lu" style="width:auto;margin-inline-start:auto"><option value="">'+t('Everyone','الكل')+'</option>'+users.map(u=>'<option'+(u===LU?' selected':'')+'>'+esc(u)+'</option>').join('')+'</select><input id="lq" placeholder="'+t('Search...','دوّر...')+'" value="'+esc(LQ)+'" style="width:220px"><button class="btn ghost sm" id="lxl">Excel</button></div>'
+     +(r.j.derived?'<p class="logban">'+t('Rebuilt from the orders you already had. Every action is recorded from now on.','القايمة دي اتبنت من الطلبات اللي عندك. من دلوقتي كل عملية بتتسجل لوحدها.')+'</p>':'')
+     +'<div id="ltab"></div></div>';
+    logTable();$('lu').onchange=e=>{LU=e.target.value;logTable()};$('lq').oninput=e=>{LQ=e.target.value;logTable()};
+    $('lxl').onclick=()=>saveXlsx('activity-log.xlsx',[[t('Log','السجل'),[[t('When','الوقت'),t('Who','مين'),t('Action','العملية'),t('Details','التفاصيل'),t('Target','الهدف')]].concat(LOG.map(x=>[x.at,x.user,x.action,x.detail,x.target])),[22,16,22,40,30]]]);
+  };
+  await draw();
+},false);
+
+</script></body></html>

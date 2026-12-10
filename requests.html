@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Custom requests | Hook</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css"></head><body>
+<main>
+<section class="phero"><div class="wrap"><span class="script" data-ar="طلباتك الخاصة">Made for you</span><h1 data-ar="الطلبات الخاصة">Custom requests</h1></div></section>
+<section style="padding-top:20px"><div class="wrap" id="rq"></div></section>
+</main><script src="config.js"></script><script src="seed.js"></script><script src="app.js"></script><script src="custom.js"></script>
+<script>
+/* customers see their own requests; the team (with the "requests" permission) sees everybody's and can answer */
+let ITEMS=[],SEL='',FILTER='open',TEAM=false,poll=null,CANFILES=false;
+const SN={new:['Received','اتستلم'],review:['Under review','بنراجعه'],quote:['Price offer ready','عرض السعر جاهز'],work:['In progress','جاري التنفيذ'],done:['Done','خلص'],cancelled:['Cancelled','اتلغى']};
+const stName=s=>t(...(SN[s]||[s,s]));
+const when=s=>{try{return new Date(s).toLocaleString(ar()?'ar-EG':'en-GB',{dateStyle:'medium',timeStyle:'short'})}catch(e){return ''}};
+async function load(){
+  const r=await post(TEAM?'/api/admin/requests':'/api/account/requests',{}),j=await r.json().catch(()=>({}));
+  if(r.ok){ITEMS=j.items||[];if(j.canFiles!==undefined)CANFILES=!!j.canFiles}return r.ok;
+}
+function shownItems(){return ITEMS.filter(x=>!TEAM||FILTER==='all'||(FILTER==='open'?!['done','cancelled'].includes(x.status):x.status===FILTER))}
+function draw(){
+  const box=$('rq');
+  if(!ME){box.innerHTML='<div class="card"><p>'+t('Sign in to see your requests.','سجّل دخولك عشان تشوف طلباتك.')+'</p><p style="margin-top:14px"><a class="btn" href="login.html?next=requests.html">'+t('Sign in','تسجيل الدخول')+'</a></p></div>';return}
+  const list=shownItems();if(!SEL||!ITEMS.some(x=>x.id===SEL))SEL=(list[0]||{}).id||'';
+  const cur_=ITEMS.find(x=>x.id===SEL);
+  const shopCats=cats('shop').filter(c=>c.custom&&c.custom.on);
+  box.innerHTML=(!TEAM&&shopCats.length?'<div class="btns" style="margin-bottom:16px">'+shopCats.map(c=>'<button class="btn ghost" type="button" data-new="'+esc(c.id)+'">+ '+esc(L(c.custom.title)||L(c.name))+'</button>').join('')+'</div>':'')
+   +(TEAM?'<div class="tabs" style="margin-bottom:14px">'+[['open',t('Open','المفتوحة')],['all',t('All','الكل')]].concat(Object.keys(SN).map(k=>[k,stName(k)])).map(f=>'<button data-f="'+f[0]+'" aria-pressed="'+(f[0]===FILTER)+'">'+esc(f[1])+'</button>').join('')+'</div>':'')
+   +(list.length?'<div class="rqwrap"><div class="rqlist">'+list.map(x=>'<button class="rqi'+(x.id===SEL?' on':'')+'" data-id="'+x.id+'"><span class="rst '+x.status+'">'+esc(stName(x.status))+'</span> <b>'+esc(x.data.title||L(x.data.catName)||'')+'</b>'+(TEAM?'<small>'+esc(x.username)+(x.data.company?' · '+esc(x.data.company):'')+'</small>':'')+'<small>'+esc(when(x.upd))+' · '+(x.msgs.length)+' 💬</small></button>').join('')+'</div><div id="rqd">'+(cur_?detail(cur_):'')+'</div></div>'
+     :'<div class="card"><p>'+(TEAM?t('No requests here.','مفيش طلبات هنا.'):t('You have no custom requests yet. Open a section in the shop and press "Request it".','لسه معملتش طلبات خاصة. افتح قسم في المتجر واضغط "اطلب دلوقتي".'))+'</p><p style="margin-top:12px"><a class="btn" href="shop.html">'+t('Go to the shop','روح للمتجر')+'</a></p></div>');
+  const ch=document.querySelector('.chat');if(ch)ch.scrollTop=ch.scrollHeight;
+}
+function detail(x){
+  const d=x.data||{},files=d.files||[];
+  return '<div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="rst '+x.status+'">'+esc(stName(x.status))+'</span><b style="font-size:1.2rem">'+esc(d.title||L(d.catName)||'')+'</b><small style="opacity:.7">'+esc(L(d.catName))+' · '+esc(when(x.at))+'</small></div>'
+   +'<div class="pbar" title="'+(d.progress||0)+'%"><i style="width:'+(d.progress||0)+'%"></i></div><small>'+t('Progress','التقدم')+': <b>'+(d.progress||0)+'%</b>'+(d.price?' · '+t('Price','السعر')+': <b>'+fm(d.price)+' '+cur()+'</b>':'')+'</small>'
+   +(d.note?'<p class="adm" style="white-space:pre-wrap">'+esc(d.note)+'</p>':'')
+   +(!TEAM&&x.status==='quote'&&+d.price>0&&!d.orderId?'<div class="paybox"><b>'+t('Our price offer: ','عرض السعر: ')+fm(d.price)+' '+cur()+'</b><p>'+t('Accept it and it becomes an order with an invoice, and we start right away. Questions first? Ask in the chat below.','وافق عليه ويتحوّل لطلب بفاتورة ونبدأ على طول. عندك سؤال الأول؟ اسأل في الشات تحت.')+'</p><button class="btn" type="button" id="accept">✓ '+t('Accept the offer','موافق على العرض')+'</button><p class="msg" id="acmsg"></p></div>':'')
+   +(d.orderId?'<p class="adm">🧾 '+t('Order','الطلب')+' <b dir="ltr">'+esc(d.inv||'')+'</b>'+(TEAM?' · <a href="orders.html">'+t('Open orders','افتح الطلبات')+'</a>':' · <a href="my-orders.html">'+t('My orders','طلباتي')+'</a>')+'</p>'+(!TEAM?payBox({id:d.orderId,total:+d.price}):''):'')
+   +(TEAM?'<p class="adm">'+t('Customer','العميل')+': <b>'+esc(x.username)+'</b>'+(d.phone?' · <a href="tel:+'+esc(d.phone)+'" dir="ltr">+'+esc(d.phone)+'</a>':'')+'</p>':'')
+   +(d.company||d.logo?'<p style="display:flex;gap:10px;align-items:center">'+(d.logo?'<img src="'+esc(thumb(d.logo,200))+'" alt="" style="height:48px;border-radius:8px;background:#fff" data-big="'+esc(d.logo)+'">':'')+'<b>'+esc(d.company||'')+'</b></p>':'')
+   +(d.details?'<div class="pdsec"><h3 style="font-size:1rem">'+t('Details','التفاصيل')+'</h3><p style="white-space:pre-wrap">'+esc(d.details)+'</p></div>':'')
+   +(d.purpose?'<div class="pdsec"><h3 style="font-size:1rem">'+t('What it is for','الغرض منه')+'</h3><p style="white-space:pre-wrap">'+esc(d.purpose)+'</p></div>':'')
+   +((d.form&&d.form.length)?'<div class="pdsec"><h3 style="font-size:1rem">'+t('What he filled in','اللي كتبه في الطلب')+'</h3><table class="spect">'+d.form.map(x=>'<tr><td>'+esc(L(x.q))+'</td><td>'+esc(x.a)+'</td></tr>').join('')+'</table></div>':'')
+   +((d.att&&d.att.length)?'<div class="pdsec"><h3 style="font-size:1rem">'+t('Files he sent','الملفات اللي بعتها')+'</h3>'+d.att.map(a=>'<div class="attrow"><div><b style="word-break:break-all">'+esc(a.name)+'</b><br><small>'+esc(a.mime||t('file','ملف'))+' · '+Math.max(1,Math.round((+a.size||0)/1024))+' KB</small></div>'+(a.url?'<a class="btn ghost sm" href="'+esc(a.url)+'" target="_blank" rel="noopener" download="'+esc(a.name)+'">⬇ '+t('Download the original','نزّل الأصل')+'</a>':(TEAM?'<small style="opacity:.7">'+t('You are not allowed to download request files','مش مسموح لك تنزّل ملفات الطلبات')+'</small>':''))+'</div>').join('')+'</div>':'')
+   +(files.length?'<div class="rqimgs">'+files.map(f=>'<figure><img src="'+esc(thumb(f.img,240))+'" alt="" data-big="'+esc(f.img)+'"><figcaption>× '+f.qty+(f.size?' · '+esc(f.size):'')+'</figcaption></figure>').join('')+'</div><p class="adm">'+t('Total pieces','عدد القطع')+': <b>'+files.reduce((a,f)=>a+(+f.qty||0),0)+'</b></p>':'')
+   +(TEAM?'<div class="admbox"><label><span>'+t('Status','الحالة')+'</span><select id="a-st">'+Object.keys(SN).map(k=>'<option value="'+k+'"'+(k===x.status?' selected':'')+'>'+esc(stName(k))+'</option>').join('')+'</select></label><label><span>'+t('Progress %','التقدم %')+'</span><input id="a-pr" type="number" min="0" max="100" value="'+(d.progress||0)+'"></label><label><span>'+t('Price EGP','السعر بالجنيه')+'</span><input id="a-pc" type="number" min="0" step="any" value="'+(d.price||'')+'"></label><label style="grid-column:1/-1"><span>'+t('Note the customer sees','ملاحظة العميل بيشوفها')+'</span><textarea id="a-nt" rows="2">'+esc(d.note||'')+'</textarea></label><button class="btn" type="button" id="a-save">'+t('Save and notify the customer','احفظ وبلّغ العميل')+'</button><p class="msg" id="a-msg"></p></div>':'')
+   +'<h3 style="margin-top:18px;font-size:1.1rem">'+t('Chat','الشات')+'</h3><div class="chat">'+(x.msgs.length?x.msgs.map(m=>'<div class="msg-b '+(m.by==='a'?'a':'c')+'"><small>'+esc(m.by==='a'?(m.name||'Hook'):(m.name||x.username))+' · '+esc(when(m.at))+'</small>'+esc(m.text||'')+(m.img?'<img src="'+esc(thumb(m.img,400))+'" alt="" data-big="'+esc(m.img)+'">':'')+'</div>').join(''):'<p style="opacity:.7;text-align:center">'+t('Write to us here, the team will answer you here.','اكتبلنا هنا، والفريق هيرد عليك هنا.')+'</p>')+'</div>'
+   +(x.status==='cancelled'?'':'<form class="chatform" id="cf"><label class="btn ghost sm" style="cursor:pointer" title="'+t('Add a photo','ضيف صورة')+'">📷<input type="file" id="cimg" accept="image/png,image/jpeg,image/webp" hidden></label><textarea id="ctext" rows="1" maxlength="2000" placeholder="'+t('Write a message...','اكتب رسالة...')+'"></textarea><button class="btn sm">'+t('Send','ابعت')+'</button></form><p class="msg" id="cmsg"></p>')
+   +'</div>';
+}
+async function sendMsg(img){
+  const x=ITEMS.find(i=>i.id===SEL),tx=$('ctext');if(!x)return;const text=tx?tx.value.trim():'';if(!text&&!img)return;
+  const m=$('cmsg');if(m){m.className='msg';m.textContent=t('Sending...','بيتبعت...')}
+  const r=await post(TEAM?'/api/admin/requests/'+x.id+'/msg':'/api/account/requests/msg',{id:x.id,text,img:img||''}),j=await r.json().catch(()=>({}));
+  if(r.ok){Object.assign(x,j.item);draw()}else if(m){m.className='msg err';m.textContent=errT(j.error||'Error')}
+}
+document.addEventListener('click',async e=>{
+  const it=e.target.closest('.rqi');if(it){SEL=it.dataset.id;history.replaceState(null,'','#'+SEL);draw();return}
+  const f=e.target.closest('[data-f]');if(f){FILTER=f.dataset.f;SEL='';draw();return}
+  const nw=e.target.closest('[data-new]');if(nw){openRequest(nw.dataset.new);return}
+  const bg=e.target.closest('[data-big]');if(bg&&window.zopen){zopen(bg.dataset.big,'',false);return}
+  if(e.target.id==='accept'){
+    const x=ITEMS.find(i=>i.id===SEL),m=$('acmsg');if(!x||!confirm(t('Accept the offer of ','توافق على عرض ')+fm(x.data.price)+' '+cur()+'?'))return;e.target.disabled=true;m.className='msg';m.textContent=t('Sending...','بيتبعت...');
+    const r=await post('/api/account/requests/accept',{id:x.id}),j=await r.json().catch(()=>({}));
+    if(r.ok){Object.assign(x,j.item);draw()}else{e.target.disabled=false;m.className='msg err';m.textContent=errT(j.error||'Error')}
+    return;
+  }
+  if(e.target.id==='a-save'){
+    const x=ITEMS.find(i=>i.id===SEL),m=$('a-msg');m.className='msg';m.textContent=t('Saving...','بيحفظ...');
+    const r=await fetch('/api/admin/requests/'+x.id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({status:$('a-st').value,progress:$('a-pr').value,price:$('a-pc').value,note:$('a-nt').value})}),j=await r.json().catch(()=>({}));
+    if(r.ok){Object.assign(x,j.item);draw()}else{m.className='msg err';m.textContent=errT(j.error||'Error')}
+  }
+});
+document.addEventListener('submit',e=>{if(e.target.id==='cf'){e.preventDefault();sendMsg('')}});
+document.addEventListener('change',async e=>{
+  if(e.target.id!=='cimg'||!e.target.files[0])return;const m=$('cmsg');m.className='msg';m.textContent=t('Uploading the photo...','بيرفع الصورة...');
+  try{const p=TEAM?await adminUp(e.target.files[0]):await custUpload(e.target.files[0]);await sendMsg(p)}catch(x){m.className='msg err';m.textContent=x.message}
+});
+async function adminUp(file){const r=await fetch('/api/admin/upload',{method:'POST',body:file}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(errT(j.error||'Bad response'));return j.path}
+async function start(){
+  TEAM=can('requests.manage');if(location.hash.length>1)SEL=location.hash.slice(1);
+  if(ME){$('rq').innerHTML='<div class="loadmore"><span class="spin"></span></div>';await load()}
+  if(TEAM&&SEL){const x=ITEMS.find(i=>i.id===SEL);if(x&&['done','cancelled'].includes(x.status))FILTER='all'}
+  draw();
+  clearInterval(poll);if(ME)poll=setInterval(async()=>{if(document.hidden||document.activeElement&&document.activeElement.id==='ctext'&&$('ctext').value)return;const keep=$('a-nt')&&document.activeElement&&document.activeElement.closest('.admbox');if(keep)return;if(await load())draw()},20000);
+}
+if(window.AUTH_DONE)start();else document.addEventListener('auth',start);
+document.addEventListener('langchange',()=>{if(window.AUTH_DONE)draw()});
+</script></body></html>

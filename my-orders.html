@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My orders | Hook</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css"></head><body>
+<main>
+<section class="phero"><div class="wrap"><span class="script" data-ar="طلباتك">Your orders</span><h1 data-ar="طلباتي">My orders</h1></div></section>
+<section style="padding-top:20px"><div class="wrap"><div class="set" id="mo"></div></div></section>
+</main><script src="config.js"></script><script src="seed.js"></script><script src="app.js"></script>
+<script>
+/* the customer's own order history: same rows the account page used to hold */
+let ORDERS=[];
+const ordSt=s=>({new:t('New','جديد'),confirmed:t('Confirmed','مؤكد'),done:t('Done','تم'),cancelled:t('Cancelled','ملغي')}[s]||s);
+const dayOf=s=>String(s||'').slice(0,10);
+/* an order is still going while it is new or confirmed; done and cancelled are history */
+const ordLive=o=>o.status!=='done'&&o.status!=='cancelled';
+const THREAD=o=>'<div class="thread"><div class="oh"><b>'+esc(dayOf(o.at))+'</b>'+(o.extra&&o.extra.inv?'<b dir="ltr">'+esc(o.extra.inv)+'</b>':'')+'<span class="badge">'+esc(ordSt(o.status))+'</span><b class="ot">'+fm(o.total)+' '+cur()+'</b></div>'+(o.extra&&o.extra.ship&&o.extra.ship.custom?'<p class="adm" style="margin-top:6px">'+t('This total is the products only. The shipping to your place is agreed on WhatsApp.','الإجمالي ده للمنتجات بس. الشحن لمكانك بنتفق عليه على واتساب.')+'</p>':'')+'<ul class="tick" style="margin-top:8px">'+o.items.map(i=>'<li>'+esc(i.name)+' '+esc(lineTxt(i))+(i.disc?' <small>(-'+i.disc+'%)</small>':'')+' — '+fm(i.q*i.price)+' '+cur()+'</li>').join('')+'</ul>'+(o.extra&&o.extra.pay==='cod'&&o.extra.dep?'<p class="adm">'+t('Deposit 50% ','مقدم 50% ')+'<b>'+fm(o.extra.dep)+' '+cur()+'</b> · '+t('remaining on delivery ','والباقي عند الاستلام ')+'<b>'+fm(o.extra.due)+' '+cur()+'</b></p>':'')+(o.status==='confirmed'||o.status==='done'?'<p class="adm">'+t('Paid ','المدفوع ')+'<b>'+fm(+(o.extra&&o.extra.paid)||0)+' '+cur()+'</b> · '+t('Remaining ','الباقي ')+'<b>'+fm(o.total-(+(o.extra&&o.extra.paid)||0))+' '+cur()+'</b></p>':'')+(o.extra&&(o.extra.coupon||o.extra.ship||o.extra.pickup)?'<p class="adm">'+(o.extra.coupon?t('Coupon ','كوبون ')+'<b dir="ltr">'+esc(o.extra.coupon.code)+'</b> -'+fm(o.extra.discount)+' '+cur()+((o.extra.coupon.catNames||[]).length?' · '+t('on ','على ')+esc(o.extra.coupon.catNames.map(n=>L(n)).join('، ')):''):'')+(o.extra.coupon&&o.extra.ship?' · ':'')+(o.extra.ship?t('Shipping to ','الشحن لـ ')+esc(o.extra.ship.custom||L(o.extra.ship.regionName))+' +'+fm(o.extra.ship.fee)+' '+cur():(o.extra.pickup?t('Pickup from the branch, no shipping','استلام من الفرع، من غير شحن'):''))+'</p>':'')+((o.status==='new'||o.status==='confirmed')&&!(o.extra&&o.extra.pay==='cod')&&o.total-(+(o.extra&&o.extra.paid)||0)>0?payBox({id:o.id,total:o.total-(+(o.extra&&o.extra.paid)||0),receipt:o.extra&&o.extra.receipt}):'')+'<div class="mo-acts"><button class="btn ghost sm" type="button" data-re="'+esc(o.id)+'">'+t('Order again','اطلب تاني')+'</button></div></div>';
+/* one group: a heading with its count, or a plain line when the group is empty */
+const grp=(rows,title,empty)=>'<div class="mo-grp">'+(rows.length
+  ?'<h4 class="mo-h">'+title+'<span class="mo-n">'+rows.length+'</span></h4>'+rows.map(o=>THREAD(o)).join('')
+  :'<p class="mo-empty">'+empty+'<span class="mo-n">0</span></p>')+'</div>';
+function draw(){
+  const A=$('mo');
+  if(!ME){A.innerHTML='<div class="card"><h3>'+t('Sign in first','سجّل دخولك الأول')+'</h3><p style="opacity:.75">'+t('Your orders are in your account. Sign in and they are here.','طلباتك في حسابك. سجّل دخولك وهتلاقيها هنا.')+'</p><p style="margin-top:14px"><a class="btn" href="login.html?next=my-orders.html">'+t('Sign in','تسجيل الدخول')+'</a></p></div>';return}
+  A.innerHTML='<div class="card"><div class="oh" style="margin-bottom:10px"><h3 style="margin:0">'+t('My orders','طلباتي')+'</h3><a class="btn ghost sm" href="account.html" style="margin-inline-start:auto">'+t('Account settings','إعدادات الحساب')+'</a></div>'
+   +(ORDERS.length
+     ?grp(ORDERS.filter(ordLive),t('Current orders','طلبات حالية'),t('No current orders right now.','مفيش طلبات حالية دلوقتي.'))
+      +grp(ORDERS.filter(o=>!ordLive(o)),t('Previous orders','طلبات سابقة'),t('No previous orders yet.','مفيش طلبات سابقة لحد دلوقتي.'))
+     :'<p style="opacity:.75">'+t('No orders yet. Your orders will appear here.','لسه معملتش أي طلب. طلباتك هتظهر هنا.')+'</p>')+'</div>';
+}
+async function loadOrders(){try{const r=await post('/api/account/orders',{});if(r.ok)ORDERS=(await r.json()).items||[]}catch(e){}}
+/* اطلب تاني: put this order's items back in the cart, on top of whatever is already there.
+   Anything that is gone from the shop, or no longer has enough stock, is named instead of dropped. */
+function reorder(id){
+  const o=ORDERS.filter(x=>x.id===id)[0];if(!o)return;
+  const miss=[],part=[];let added=0;
+  (o.items||[]).forEach(i=>{
+    const p=prod(i.id);
+    if(!p){miss.push(i.name);return}
+    if(i.size&&p.sizes&&p.sizes.length&&!p.sizes.some(z=>z.n===i.size)){miss.push(i.name);return}
+    const s=sizeOf(p,i.size||''),l=p.kind==='system'&&p.license==='both'?(i.license==='rent'?'rent':'buy'):'';
+    let q=+i.q||minOf(p);
+    const same=x=>x.id===i.id&&(x.s||'')===s&&(x.l||'')===l;
+    const left=zStock(p,s),have=cart.filter(same).reduce((a,x)=>a+(+x.q||0),0);
+    if(left!==null&&left-have<q){
+      const ok=left-have;
+      if(ok<=0){miss.push(i.name);return}
+      part.push(i.name+': '+t('only ','المتاح ')+fm(ok)+t(' left, so that much went in',' بس، اتضاف قدهم'));
+      q=ok;
+    }
+    const f=cart.filter(same)[0];
+    if(f)f.q=Math.round((f.q+q)*100)/100;else cart.push(Object.assign({id:i.id,q:q},s?{s}:{},l?{l}:{}));
+    added++;
+  });
+  saveCart();
+  if(miss.length||part.length)reorderMsg(miss,part,added);
+  else openCart();
+}
+function openCart(){const c=$('cart');if(!c)return;c.classList.add('open');c.scrollTop=0}
+function reorderMsg(miss,part,added){
+  let d=document.getElementById('redlg');
+  if(!d){d=document.createElement('dialog');d.id='redlg';d.className='redlg';document.body.appendChild(d)}
+  const ok=cart.length?t('Open the cart','افتح السلة'):t('OK','تمام');
+  d.innerHTML='<h3>'+t('Not everything went in','مش كل حاجة دخلت السلة')+'</h3>'
+   +(miss.length?'<ul class="mo-miss">'+miss.map(n=>'<li>'+esc(n)+' <small>'+t('is not in the shop any more','مش موجود في المتجر دلوقتي')+'</small></li>').join('')+'</ul>':'')
+   +(part.length?'<p class="adm" style="margin-top:10px">'+part.map(esc).join('<br>')+'</p>':'')
+   +'<p class="adm" style="margin-top:10px">'+(added?t('The rest went in and is waiting in your cart.','الباقي اتضاف ومستني في السلة.'):t('Nothing from this order could be added.','مفيش حاجة من الطلب ده اتضافت.'))+'</p>'
+   +'<div class="row"><button class="btn" type="button" data-ok>'+ok+'</button></div>';
+  d.querySelector('[data-ok]').onclick=()=>{try{d.close()}catch(e){d.removeAttribute('open')}if(cart.length)openCart()};
+  if(!d.open){try{d.showModal()}catch(e){d.setAttribute('open','')}}
+}
+$('mo').addEventListener('click',e=>{const b=e.target.closest('[data-re]');if(b)reorder(b.dataset.re)});
+async function start(){if(ME)await loadOrders();draw()}
+if(window.AUTH_DONE)start();else document.addEventListener('auth',start);
+document.addEventListener('langchange',()=>{if(window.AUTH_DONE)draw()});
+</script></body></html>

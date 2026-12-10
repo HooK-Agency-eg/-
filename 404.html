@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الصفحة مش موجودة | Hook</title>
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;800;900&family=Aref+Ruqaa:wght@700&display=swap">
+<link rel="stylesheet" href="style.css"></head><body>
+<main><section class="phero" style="min-height:100vh;display:grid;align-items:center;padding:44px 0"><div class="wrap" style="text-align:center;max-width:640px">
+<a class="logo" href="index.html" style="display:inline-block;margin-bottom:22px"><img src="logo-cream.png" alt="Hook"></a>
+<span class="script">معلش</span>
+<h1 style="font-size:clamp(2rem,7vw,3.4rem);margin-top:6px">الصفحة مش موجودة</h1>
+<p style="margin:18px auto 30px;max-width:40ch">اللينك اللي فتحته مش موجود أو اتغيّر. من تحت تقدر ترجع للمتجر أو للصفحة الرئيسية.</p>
+<div class="btns" style="justify-content:center"><a class="btn" href="shop.html">روح للمتجر</a><a class="btn ghost" href="index.html">الصفحة الرئيسية</a></div>
+</div></section></main>
+<script>
+/* hosts that serve /page only as /page.html end up here: send the visitor to the real file */
+var p=location.pathname.replace(/\/+$/,'');
+if(p&&!/\.\w+$/.test(p))location.replace(p+'.html'+location.search+location.hash);
+</script></body></html>
