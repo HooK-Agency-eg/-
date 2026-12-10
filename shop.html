@@ -19,14 +19,18 @@
 </main><script src="config.js"></script><script src="seed.js"></script><script src="app.js"></script><script src="custom.js"></script>
 <script>
 const QS=new URLSearchParams(location.search);
-let urled=0,sc=QS.get('cat')||'all',ss=QS.get('sub')||'all',so='featured',timer=null,N=0,vw='5x5',SQ=QS.get('q')||'';try{vw=localStorage.getItem('shopview2')||'5x5';if(vw==='4x5'){vw='4x4';localStorage.setItem('shopview2',vw)}if(!VIEWS[vw])vw='5x5'}catch(e){}
+let urled=0,sc=QS.get('cat')||'all',ss=QS.get('sub')||'all',so='featured',timer=null,N=0,vw='auto',SQ=QS.get('q')||'';try{vw=localStorage.getItem('shopview2')||'auto';if(vw==='4x5'){vw='4x4';localStorage.setItem('shopview2',vw)}if(!VIEWS[vw])vw='auto'}catch(e){}
 /* how many per row, how many load at a time, and how wide the photo has to be */
 const VIEWS={auto:{c:0,b:12,w:480},'1':{c:1,b:8,w:900},'3x3':{c:3,b:9,w:360},'4x4':{c:4,b:16,w:300},'5x5':{c:5,b:25,w:280}};
-function viewNow(){const k=VIEWS[vw]?vw:'auto',v=VIEWS[k];return{k:k==='auto'?'':k,c:v.c,b:v.b,w:v.w,compact:v.c>=3&&innerWidth<700,narrow:v.c>=4}}
-const gridCls=v=>'grid shop'+(v.k?' v-'+v.k:'')+(v.narrow?' narrow':'')+(v.compact?' compact':'');
+/* automatic is the default: the number of cards in a row comes from the width itself. It is only used to pick
+   the card styling (tight type when the row gets busy), because the grid's own auto-fit does the real work. */
+function viewNow(){const k=VIEWS[vw]?vw:'auto',v=VIEWS[k];let c=v.c;
+  if(k==='auto'){const w=Math.min(innerWidth*.92,1600)-40;c=innerWidth<560?5:Math.max(1,Math.min(5,Math.floor((w+20)/290)))}
+  return{k:k==='auto'?'':k,c:c,b:v.b,w:v.w,compact:c>=3&&innerWidth<700,narrow:c>=4}}
+const gridCls=v=>'grid shop'+(v.k?' v-'+v.k:' v-auto')+(v.narrow?' narrow':'')+(v.compact?' compact':'');
 const isAdmin=()=>ME&&ME.role==='admin';
 const SORTS=[['featured','Featured','المميز'],['best','Best selling','الأكثر مبيعاً'],['low','Lowest price','الأقل سعراً'],['high','Highest price','الأغلى سعراً'],['new','Newest','المضاف حديثاً']];
-const VICON={auto:['Auto','تلقائي','M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z'],'1':['1','1','M3 4h18v7H3zM3 13h18v7H3z'],'3x3':['3×3','3×3',''],'4x4':['4×4','4×4',''],'5x5':['5×5','5×5','']};
+const VICON={auto:['Auto','تلقائي',''],'1':['1','1','M3 4h18v7H3zM3 13h18v7H3z'],'3x3':['3×3','3×3',''],'4x4':['4×4','4×4',''],'5x5':['5×5','5×5','']};
 function leftTxt(ms){
   const s=Math.max(0,Math.floor(ms/1000)),d=Math.floor(s/86400),h=String(Math.floor(s%86400/3600)).padStart(2,'0'),m=String(Math.floor(s%3600/60)).padStart(2,'0'),x=String(s%60).padStart(2,'0');
   /* every number is its own island, so the day count and the clock stay in the right place in
@@ -78,7 +82,7 @@ function draw(keep){
   $('stabs').innerHTML=list.length>1||favTab.length?list.map(c=>[c.id,L(c.name)+(catDisc(c.id)?' 🔥':'')]).concat(favTab).map(c=>'<button data-s="'+esc(c[0])+'" aria-pressed="'+(c[0]==sc)+'">'+esc(c[1])+'</button>').join(''):'';
   $('subtabs').innerHTML=subs.length?[['all',t('All','الكل')]].concat(subs.map(s=>[s.id,L(s.name)])).map(c=>'<button data-sub="'+esc(c[0])+'" aria-pressed="'+(c[0]==ss)+'">'+esc(c[1])+'</button>').join(''):'';
   $('sorter').innerHTML=SORTS.map(s=>'<option value="'+s[0]+'"'+(s[0]==so?' selected':'')+'>'+t(s[1],s[2])+'</option>').join('');
-  $('viewsw').innerHTML='<span>'+t('View','العرض')+'</span>'+Object.keys(VICON).map(k=>'<button type="button" data-v="'+k+'" aria-pressed="'+(k===vw)+'" title="'+t(VICON[k][0],VICON[k][1])+'">'+(VICON[k][2]?'<svg viewBox="0 0 24 24"><path d="'+VICON[k][2]+'"/></svg>':esc(VICON[k][0]))+'</button>').join('');
+  $('viewsw').innerHTML='<span>'+t('View','العرض')+'</span>'+Object.keys(VICON).map(k=>'<button type="button" data-v="'+k+'" aria-pressed="'+(k===vw)+'" title="'+t(VICON[k][0],VICON[k][1])+'">'+(VICON[k][2]?'<svg viewBox="0 0 24 24"><path d="'+VICON[k][2]+'"/></svg>':esc(t(VICON[k][0],VICON[k][1])))+'</button>').join('');
   const cu=cat&&cat.custom&&cat.custom.on?cat.custom:null;
   $('custom').innerHTML=cu?'<div class="custcta"><div><b>✦ '+esc(L(cu.title)||t('Order your own','اطلب الخاص بيك'))+'</b>'+(L(cu.note)?'<p>'+esc(L(cu.note))+'</p>':'')+'</div><button class="btn" type="button" data-req="'+esc(cat.id)+'">'+t('Request it','اطلب دلوقتي')+'</button></div>':'';
   const K={best:(a,b)=>b.sold-a.sold||idx.get(a.id)-idx.get(b.id),low:(a,b)=>effPrice(a)-effPrice(b)||idx.get(a.id)-idx.get(b.id),high:(a,b)=>effPrice(b)-effPrice(a)||idx.get(a.id)-idx.get(b.id),new:(a,b)=>String(b.added).localeCompare(String(a.added))||idx.get(b.id)-idx.get(a.id)};

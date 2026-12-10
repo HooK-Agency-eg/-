@@ -59,6 +59,8 @@ section{padding:90px 0}
 [dir=rtl] .mq{animation-name:mqr}
 .phero{padding:90px 0 40px}
 .phero p{margin-top:18px;font-size:1.15rem}
+/* a long press on a photo must not offer the system's "save image" sheet */
+img{-webkit-touch-callout:none;-webkit-user-drag:none}
 .grid{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));margin-top:36px}
 .card{position:relative;background:var(--card);color:var(--cfg);border:1.5px solid var(--cline);border-radius:var(--r);padding:30px;transition:box-shadow .3s,border-color .3s,transform .2s ease-out;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));will-change:transform}
 .card:hover{border-color:var(--o);box-shadow:0 18px 40px -18px #000a}
@@ -838,3 +840,22 @@ dialog.prodedit form>h3,dialog.prodedit form>h4.fgrp,dialog.prodedit form>p.hint
   background:#ffffff14;color:#fffdef;font-family:inherit;font-size:.78rem;font-weight:800;border-radius:9px;padding:6px 10px;cursor:pointer}
 .upcard .tact:hover{background:#ffffff26}
 .upstack:empty{display:none}
+
+/* ---------- the automatic layout is the default on the shop and on the portfolio ----------
+   The row count follows the width by itself. The 3x3 / 4x4 / 5x5 buttons are manual overrides on top of it,
+   and whichever one he picks is the one remembered. */
+.grid.shop.v-auto{grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+@media(max-width:559px){.grid.shop.v-auto{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#work.grid.v-auto{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+@media(max-width:767px){#work.grid.v-auto{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---------- the view control (العرض) on the shop and on the portfolio ----------
+   It is one group that always stays inside the page, wraps instead of running off the edge, and carries its own
+   background so the sea decorations never read as sitting on top of the label. */
+.viewsw{position:relative;z-index:3;max-width:100%;flex-wrap:wrap;justify-content:flex-start;
+  background:color-mix(in srgb,var(--card) 94%,transparent);border-radius:99px;padding:4px 10px}
+@media(max-width:700px){.shoptools{align-items:stretch}}
+@media(max-width:480px){
+  .viewsw{gap:5px;padding:4px 8px}
+  .viewsw button{padding:7px 10px;font-size:.8rem;min-width:36px}
+}

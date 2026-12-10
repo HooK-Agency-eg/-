@@ -14,11 +14,11 @@
 </main><script src="config.js"></script><script src="seed.js"></script><script src="app.js"></script>
 <script>
 /* 3 x 3 grid: 9 projects at a time, the next 9 load by themselves when you scroll down */
-let cf='all',WN=9,pw='3x3';
+let cf='all',WN=12,pw='auto';
 /* how many projects per row, remembered between visits the same way the shop remembers its view */
-const WBATCH={'3x3':9,'4x4':16,'5x5':25};
-try{pw=localStorage.getItem('portview')||'3x3'}catch(e){}
-if(!WBATCH[pw])pw='3x3';
+const WBATCH={auto:12,'3x3':9,'4x4':16,'5x5':25};
+try{pw=localStorage.getItem('portview')||'auto'}catch(e){}
+if(!WBATCH[pw])pw='auto';
 const vio=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){vio.unobserve(e.target);trackView(e.target.dataset.id)}}),{threshold:.6});
 const wcard=(w,i)=>{const cn=catName('work',w.cat);return '<article class="card work" data-k="work" data-id="'+esc(w.id)+'"><a data-view="'+esc(w.id)+'"'+(w.video?' data-video="'+esc(w.video)+'"':'')+' href="'+esc(w.img)+'" target="_blank" rel="noopener" aria-label="'+esc(L(w.name))+'"><img src="'+esc(thumb(w.img,innerWidth<760?360:560))+'" alt="'+esc(L(w.name))+'" loading="'+(i<9?'eager':'lazy')+'"'+(i<3?' fetchpriority="high"':'')+' decoding="async" onload="imgDone(this)" onerror="imgDone(this)">'+(w.video?'<span class="vplay">▶</span>':'')+'</a>'+(cn?'<span class="tag">'+esc(cn)+'</span>':'')+'<h3>'+esc(L(w.name))+'</h3><p>'+esc(L(w.desc))+'</p></article>'};
 const wlist=()=>DB.work.filter(w=>cf=='all'||w.cat==cf);
@@ -26,7 +26,8 @@ function wdraw(){
   if(cf!=='all'&&!cats('work').some(c=>c.id===cf))cf='all';
   $('tabs').innerHTML=[['all',t('All','الكل')]].concat(cats('work').map(c=>[c.id,L(c.name)])).map(c=>'<button data-f="'+esc(c[0])+'" aria-pressed="'+(c[0]==cf)+'">'+esc(c[1])+'</button>').join('');
   /* the same control as the shop: the column count sits beside the category chips */
-  $('viewsw').innerHTML='<span>'+t('View','العرض')+'</span>'+Object.keys(WBATCH).map(k=>'<button type="button" data-v="'+k+'" aria-pressed="'+(k===pw)+'" title="'+k+'">'+k.replace('x','×')+'</button>').join('');
+  $('viewsw').innerHTML='<span>'+t('View','العرض')+'</span>'+Object.keys(WBATCH).map(k=>{const lb=k==='auto'?t('Auto','تلقائي'):k.replace('x','×');
+    return '<button type="button" data-v="'+k+'" aria-pressed="'+(k===pw)+'" title="'+lb+'">'+lb+'</button>'}).join('');
   $('work').className='grid v-'+pw;
   const l=wlist();$('work').innerHTML=l.slice(0,WN).map(wcard).join('');
   $('wmore').innerHTML=l.length>WN?'<span class="spin" aria-label="Loading"></span>':'';

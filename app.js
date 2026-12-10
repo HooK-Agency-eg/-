@@ -629,3 +629,19 @@ if(IN_APP){
 }
 /* a small mark in the footer of the Android app, so you can see the new build is installed */
 if(IN_APP)setTimeout(()=>{const f=document.querySelector('footer');if(f&&!f.querySelector('.appflag')){const p=document.createElement('p');p.className='appflag';p.textContent='Hook app \u2713';f.appendChild(p)}},0);
+
+/* ---------- right-click and drag on a photo are blocked ----------
+   Only image targets are touched, so the browser's own menu still opens on text, in the editor's fields and
+   everywhere the admin works, and the photo viewer keeps its clicks. A determined visitor can still reach the
+   file through the page source or a screenshot: this closes the ordinary "save image as" path, nothing more. */
+(()=>{
+  const IMGISH='img,picture,svg,canvas,.pimg,.lapmock,.zlap,.wm,.gal,.pgal';
+  document.addEventListener('contextmenu',e=>{
+    const t=e.target;
+    if(t&&t.nodeType===1&&t.closest(IMGISH))e.preventDefault();
+  },true);
+  document.addEventListener('dragstart',e=>{
+    const t=e.target;
+    if(t&&t.nodeType===1&&(t.tagName==='IMG'||t.closest('.pimg,.lapmock,.zlap,.gal')))e.preventDefault();
+  },true);
+})();
