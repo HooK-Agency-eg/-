@@ -11,9 +11,9 @@
 /* every review in one place: newest first, split into what still waits for him and what he approved,
    with a tick box on each row and on the whole list so he can approve or remove several at once.
    once a review is approved it stays approved: there is no way back to waiting. */
-let RV=[],TAB='pending',SEL={},RVLOGIN=true;
+let RV=[],TAB='pending',SEL={},RVLOGIN=true,RTYPE='all';
 async function loadReviews(){
-  const r=await api('/api/admin/reviews','GET',{});
+  const r=await api('/api/admin/reviews','GET',{type:RTYPE});
   RV=(r.ok&&r.j&&r.j.items)||[];
   if(r.ok&&r.j&&typeof r.j.login==='boolean')RVLOGIN=r.j.login;
   SEL={};
@@ -23,8 +23,11 @@ async function loadReviews(){
 }
 function stars(n){return '★★★★★'.slice(0,n)+'☆☆☆☆☆'.slice(0,5-n)}
 function draw(){
-  const list=RV.filter(x=>TAB==='pending'?x.status!=='approved':x.status==='approved');
-  const cnt=k=>RV.filter(x=>k==='pending'?x.status!=='approved':x.status==='approved').length;
+  const typ=x=>x.type||(x.pid?'product':'site');
+  const keep=x=>RTYPE==='all'||typ(x)===RTYPE;
+  const tab=x=>TAB==='pending'?x.status!=='approved':x.status==='approved';
+  const list=RV.filter(x=>tab(x)&&keep(x));
+  const cnt=k=>RV.filter(x=>(k==='pending'?x.status!=='approved':x.status==='approved')&&keep(x)).length;
   const allSel=list.length&&list.every(x=>SEL[x.id]);
   const nSel=Object.keys(SEL).length;
   const box=document.getElementById('rvbody');
@@ -43,8 +46,10 @@ function draw(){
           +(x.verified?' <span class="vb">✓ '+t('bought it','اشترى المنتج')+'</span>':'')
           +'<span class="rvdate">'+esc(String(x.at||'').slice(0,10))+'</span></div>'
         +(x.text?'<p class="rvtext">'+esc(x.text)+'</p>':'')
-        +'<div class="rvmeta">'+t('Product: ','المنتج: ')+'<b>'+esc(x.pname?L(x.pname):(x.pid||'—'))+'</b>'
-          +(x.pid?' · <a href="/-/product/?id='+encodeURIComponent(x.pid)+'" target="_blank" rel="noopener">'+t('open','افتح')+'</a>':'')+'</div>'
+        +(typ(x)==='site'
+          ?'<div class="rvmeta"><span class="rvsitetag">'+t('About Hook','عن هوك')+'</span> '+t('· not on any product','· مش على منتج')+'</div>'
+          :'<div class="rvmeta">'+t('Product: ','المنتج: ')+'<b>'+esc(x.pname?L(x.pname):(x.pid||'—'))+'</b>'
+            +(x.pid?' · <a href="/-/product/?id='+encodeURIComponent(x.pid)+'" target="_blank" rel="noopener">'+t('open','افتح')+'</a>':'')+'</div>')
       +'</div>'
       +'<div class="rvacts">'
         +(x.status==='approved'
@@ -94,13 +99,18 @@ async function saveLogin(on){
 }
 adminPage('reviews.manage',body=>{
   body.innerHTML='<div class="card"><div class="oh"><h3 style="margin:0">'+t('Customer reviews','آراء العملاء')+'</h3>'
-   +'<div class="btns" style="margin-inline-start:auto"><button class="btn ghost" id="rvreload">'+t('Refresh','حدّث')+'</button></div></div>'
+   +'<div class="btns" style="margin-inline-start:auto"><select class="rvtype" id="rvtype" aria-label="'+t('Review type','نوع الرأي')+'">'
+     +'<option value="all">'+t('All reviews','كل الآراء')+'</option>'
+     +'<option value="product">'+t('Product reviews','آراء المنتجات')+'</option>'
+     +'<option value="site">'+t('About Hook','آراء عن هوك')+'</option>'
+   +'</select><button class="btn ghost" id="rvreload">'+t('Refresh','حدّث')+'</button></div></div>'
    +'<p class="hint" style="margin:8px 0 14px">'+t('Newest first. What you approve shows on the home page wall; what is waiting does not. Once approved a review stays approved.','الأحدث الأول. اللي تعتمده بيظهر في قسم الآراء على الرئيسية، واللي مستني لأ. والرأي بعد ما تعتمده ميتشالش من «تم المراجعة» تاني.')+'</p>'
    +'<div class="sw"><span><b>'+t('Writing a review needs an account','التقييم لازم تسجيل دخول')+'</b><br><small>'+t('On: only signed-in customers can write a review. Off: anyone can write one with just their name.','مفتوح: العميل لازم يكون مسجّل دخول عشان يكتب تقييم. مقفول: أي حد يقدر يكتب تقييم باسمه بس.')+'</small></span>'
      +'<input class="tg" type="checkbox" id="rvlogin" aria-label="'+t('Writing a review needs an account','التقييم لازم تسجيل دخول')+'"></div>'
    +'<p class="msg" id="rvlm"></p>'
    +'<div id="rvbody" style="margin-top:14px"><p class="spin"></p></div></div>';
   document.getElementById('rvreload').onclick=loadReviews;
+  const ty=document.getElementById('rvtype'); if(ty){ty.value=RTYPE;ty.onchange=e=>{RTYPE=e.target.value;SEL={};loadReviews()}}
   document.getElementById('rvlogin').onchange=e=>saveLogin(e.target.checked);
   loadReviews();
 },false);
