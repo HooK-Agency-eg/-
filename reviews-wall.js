@@ -43,13 +43,24 @@
   function txt(v) { return v && typeof v === 'object' ? L(v) : (v || ''); }
   function first(name) { name = String(name || '؟').trim(); return name.charAt(0); }
 
+  /* every star is the same star: filled ones are full, the rest are the same glyph dimmed, so the
+     cards never mix an outline star with a filled one */
+  function starHTML(v) {
+    var val = Math.max(0, Math.min(5, Math.round((+v || 0) * 2) / 2)), out = '';
+    for (var i = 1; i <= 5; i++) {
+      if (val >= i) out += '<i class="on">★</i>';
+      else if (val >= i - 0.5) out += '<i class="half">★</i>';
+      else out += '<i class="off">★</i>';
+    }
+    return out;
+  }
   function cardHTML(r) {
-    var stars = Math.max(0, Math.min(5, Math.round(+r.stars || 0)));
+    var stars = Math.max(0, Math.min(5, Math.round((+r.stars || 0) * 2) / 2));
     var href = r.pid ? '/-/product/?id=' + encodeURIComponent(r.pid) : '/-/shop/';
     var pname = txt(r.pname) || (r.pid && prod(r.pid) ? L(prod(r.pid).name) : '');
     var body = txt(r.text);
     return '<a class="rw-card" href="' + href + '">'
-      + '<div class="rw-st" aria-label="' + stars + ' / 5">' + '★'.repeat(stars) + '☆'.repeat(5 - stars) + '</div>'
+      + '<div class="rw-st" aria-label="' + stars + ' / 5">' + starHTML(stars) + '</div>'
       + (body ? '<p>' + esc(body) + '</p>' : '')
       + '<div class="rw-who"><span class="rw-av" aria-hidden="true">' + esc(first(txt(r.name))) + '</span><span>'
         + '<span class="rw-nm">' + esc(txt(r.name) || t('Customer', 'عميل')) + (r.verified ? '<span class="rw-vb">✓ ' + t('bought it', 'اشترى') + '</span>' : '') + '</span>'
@@ -60,9 +71,9 @@
   function scoreHTML() {
     if (!items.length) return '';
     var n = items.length, avg = items.reduce(function (a, r) { return a + (+r.stars || 0); }, 0) / n;
-    var full = Math.round(avg);
+    var full = Math.round(avg * 2) / 2;
     return '<b>' + (Math.round(avg * 10) / 10).toFixed(1) + '</b><div>'
-      + '<div class="rw-sst" aria-hidden="true">' + '★'.repeat(full) + '☆'.repeat(5 - full) + '</div>'
+      + '<div class="rw-sst" aria-hidden="true">' + starHTML(full) + '</div>'
       + '<span>' + (n === 1 ? t('1 review', 'تقييم واحد') : n === 2 ? t('2 reviews', 'تقييمين') : n + t(' reviews', ' تقييم')) + '</span></div>';
   }
 
@@ -74,7 +85,6 @@
   }
 
   function build() {
-    if (!items.length) { sec.hidden = true; return; }
     sec.hidden = false;
     scoreBox.innerHTML = scoreHTML(); scoreBox.hidden = false;
     var rows = rowsOf(items);
@@ -175,11 +185,79 @@
     use(list);
   }
 
+  /* ---------- the card that asks for a review of the shop itself ----------
+     it stands on its own above the moving strip: it never slides and it is always reachable. */
+  var MYST = 0, formCard = null;
+  function buildForm() {
+    if (formCard) return;
+    var needLogin = !!(window.DB && DB.rev && DB.rev.login !== false);
+    var guest = !window.ME;
+    if (needLogin && guest) {
+      formCard = document.createElement('div');
+      formCard.className = 'rw-formrow';
+      formCard.innerHTML = '<div class="rw-card rw-form"><b>' + esc(t('Tell us what you think', 'قولنا رأيك')) + '</b>'
+        + '<p>' + esc(t('Writing a review needs an account.', 'كتابة التقييم محتاجة حساب.')) + '</p>'
+        + '<a class="btn" href="/-/login/?next=' + encodeURIComponent('/-/') + '">' + esc(t('Sign in and write it', 'سجّل دخول واكتبه')) + '</a></div>';
+      wall.parentNode.insertBefore(formCard, wall);
+      return;
+    }
+    formCard = document.createElement('div');
+    formCard.className = 'rw-formrow';
+    formCard.innerHTML = '<form class="rw-card rw-form" id="rwform">'
+      + '<b>' + esc(t('Tell us what you think', 'قولنا رأيك')) + '</b>'
+      + '<p class="rw-formhint">' + esc(t('A word about Hook itself, not about one product.', 'كلمة عن هوك نفسه، مش عن منتج معيّن.')) + '</p>'
+      + (guest ? '<label><span>' + esc(t('Your name', 'اسمك')) + '</span><input name="name" maxlength="40" required></label>' : '')
+      + '<div class="starpick" role="radiogroup" aria-label="' + esc(t('Your rating', 'تقييمك')) + '">'
+      + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="stp" data-n="' + n + '" aria-label="' + n + '">★</button>'; }).join('')
+      + '<span class="stp-val" aria-live="polite">0</span></div>'
+      + '<label><span>' + esc(t('What do you think?', 'الرأي')) + '</span><textarea name="text" rows="2" maxlength="1000" required></textarea></label>'
+      + '<button class="btn" type="submit">' + esc(t('Send it', 'ابعته')) + '</button>'
+      + '<p class="msg rw-formmsg" aria-live="polite"></p></form>';
+    wall.parentNode.insertBefore(formCard, wall);
+    var f = formCard.querySelector('#rwform'), msg = f.querySelector('.rw-formmsg');
+    MYST = 0;
+    /* a click on the left half of a star is half a star, the right half is a whole one */
+    function paint() {
+      var val = MYST, box = f.querySelector('.starpick');
+      [].forEach.call(f.querySelectorAll('.stp'), function (b, i) {
+        var n = i + 1;
+        b.classList.toggle('on', val >= n);
+        b.classList.toggle('half', val < n && val >= n - 0.5);
+      });
+      var lab = f.querySelector('.stp-val'); if (lab) { lab.textContent = val ? String(val) : ''; lab.style.display = val ? 'inline' : 'none'; }
+      box.setAttribute('aria-valuenow', String(val));
+    }
+    f.querySelectorAll('.stp').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        var n = +b.dataset.n, r = b.getBoundingClientRect();
+        var left = (e.clientX - r.left) < r.width / 2;
+        MYST = left ? n - 0.5 : n;
+        paint();
+      });
+    });
+    paint();
+    f.onsubmit = async function (e) {
+      e.preventDefault();
+      if (!MYST) { msg.className = 'msg err rw-formmsg'; msg.textContent = t('Pick a rating first', 'اختار التقييم الأول'); return; }
+      var btn = f.querySelector('[type=submit]'); btn.disabled = true; msg.className = 'msg rw-formmsg'; msg.textContent = t('Sending...', 'بيتبعت...');
+      try {
+        var body = { type: 'site', pid: '', stars: MYST, text: f.text.value, vid: (function () { try { var v = localStorage.getItem('hookvid') || ''; if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('hookvid', v); } return v; } catch (e) { return ''; } })() };
+        if (guest) body.name = f.name.value;
+        var r = await post('/api/review', body), j = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error(errT((j && j.error) || 'Error'));
+        f.reset(); MYST = 0; paint();
+        msg.className = 'msg ok rw-formmsg'; msg.textContent = t('We got it. It shows after we read it.', 'وصلنا رأيك، هيظهر بعد المراجعة.');
+      } catch (x) { msg.className = 'msg err rw-formmsg'; msg.textContent = x.message; }
+      btn.disabled = false;
+    };
+  }
+
   var rt;
   addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(fit, 220); });
   document.addEventListener('langchange', function () { if (items.length) build(); });
 
   /* the shop content arrives after the page paints: a product name and link can use it once it is there */
-  onContent(function () { if (items.length) build(); else load(); });
+  onContent(function () { buildForm(); if (items.length) build(); else load(); });
+  buildForm();
   load();
 })();
