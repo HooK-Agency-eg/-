@@ -1,5 +1,7 @@
 (function(){
 const ACTIONS={'/-/':[['+ Project','+ مشروع','work'],['+ Client','+ عميل','clients']],'/-/portfolio/':[['+ Project','+ مشروع','work'],['Sections','الأقسام','cats:work']],'/-/shop/':[['+ Product / course','+ منتج / كورس','products'],['⇪ Bulk upload','⇪ رفع كذا منتج','bulk'],['Sections','الأقسام','cats:shop'],['% Section discount','% خصم قسم','catdisc'],['Shipping','الشحن','ship']]};
+/* the address bar can be /-/portfolio/ (a folder) or portfolio.html, so both spellings point at the same buttons */
+const PAGE_ALIAS={'-.html':'/-/','index.html':'/-/','portfolio.html':'/-/portfolio/','shop.html':'/-/shop/'};
 /* field: [path, 'EN|AR label', type, options] */
 const STLAB={package:['Package','باقة'],product:['Product','منتج'],sticker:['Sticker','ستيكر'],software:['Software system','نظام برمجي'],course:['Course','كورس']};
 function stLabel(ty){const x=STLAB[ty]||STLAB.product;return t(x[0],x[1])}
@@ -862,7 +864,7 @@ function drawBar(){
   tg.onclick=()=>{const m=bar.classList.toggle('min');tg.setAttribute('aria-expanded',m?'false':'true');document.body.classList.toggle('abar-on',m)};
   bar.appendChild(tg);
   const b=document.createElement('b');b.textContent='✎ '+(ME.role==='admin'?t('Admin','الأدمن'):(ME.title||t('Team','الفريق')));bar.appendChild(b);
-  (ACTIONS[here]||[]).filter(a=>can(needFor(a[2]))).forEach(([en,a,k])=>{const x=btn('',t(en,a));x.onclick=()=>k.startsWith('cats:')?catEditor(k.slice(5)):k==='ship'?shipEditor():k==='bulk'?bulkEditor():k==='catdisc'?catDiscEditor():editor(k);bar.appendChild(x)});
+  (ACTIONS[here]||ACTIONS[PAGE_ALIAS[here]]||[]).filter(a=>can(needFor(a[2]))).forEach(([en,a,k])=>{const x=btn('',t(en,a));x.onclick=()=>k.startsWith('cats:')?catEditor(k.slice(5)):k==='ship'?shipEditor():k==='bulk'?bulkEditor():k==='catdisc'?catDiscEditor():editor(k);bar.appendChild(x)});
   if(can('content.edit')){
     const on=document.body.classList.contains('textedit'),tx=btn(on?'on':'',on?t('Done editing','خلّصت التعديل'):t('Edit page','تعديل الصفحة'));
     tx.onclick=()=>{document.body.classList.toggle('textedit');drawBar()};bar.appendChild(tx);
