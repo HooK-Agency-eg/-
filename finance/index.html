@@ -22,6 +22,8 @@
 .finrow-edit{background:rgba(254,80,45,.06)}
 .warnbox{margin:12px 0 0;padding:11px 14px;border:1.5px solid rgba(179,32,10,.35);border-radius:12px;background:rgba(179,32,10,.07);font-size:.95rem}
 .warnbox b{color:#b3200a}
+#fintoast{position:fixed;inset-inline:0;bottom:24px;margin-inline:auto;width:max-content;max-width:90vw;background:#005550;color:#fff;padding:11px 22px;border-radius:99px;font-weight:700;box-shadow:0 10px 26px rgba(0,0,0,.28);z-index:9999;opacity:0;transform:translateY(12px);transition:opacity .22s,transform .22s;pointer-events:none}
+#fintoast.on{opacity:1;transform:none}
 #dash input[type=number]{-moz-appearance:textfield;appearance:textfield}
 #dash input[type=number]::-webkit-outer-spin-button,#dash input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;appearance:none;margin:0}
 .kpis.finkpi{margin-top:14px}
@@ -41,7 +43,7 @@
   #finprint h2{font-size:1.05rem;margin:16px 0 6px}
   @page{margin:14mm}
 }
-@media(max-width:560px){.fintab th:nth-child(4),.fintab td:nth-child(4){display:none}}
+/* on a phone the table scrolls sideways: every column stays, so the batch cost and the cost after the waste are both visible */
 </style><link rel="canonical" href="https://hook-agency-eg.github.io/-/finance/"></head><body>
 <main>
 <section class="phero"><div class="wrap"><span class="script" data-ar="الإدارة">Admin</span><h1 data-ar="المالية">Finance</h1></div></section>
@@ -65,15 +67,14 @@ function draw(){
       +months.map(m=>'<option value="'+m+'"'+(m===MON?' selected':'')+'>'+m+'</option>').join('')+'</select></label></div>'
    +'<div class="kpis finkpi">'
      +kpi(fm(F.sales)+' '+cur(),'Sales (products only, no shipping)','المبيعات (منتجات بس، من غير الشحن)')
-     +kpi(fm(F.cogs)+' '+cur(),'Cost of the goods','تكلفة البضاعة')
+     +kpi(fm(F.cogs)+' '+cur(),'Cost of the goods (after the waste)','تكلفة البضاعة (بعد خصم الهالك)')
      +kpi(fm(F.expenses)+' '+cur(),'Expenses','المصاريف')
-     +kpi(fm(F.wasteValue||0)+' '+cur(),'Waste value','قيمة الهالك')
      +'<div class="card kpi '+(F.profit<0?'loss':'profit')+'"><b>'+(F.profit<0?t('Loss ','خسارة ')+fm(-F.profit):fm(F.profit))+' '+cur()+'</b>'+t('Net profit','صافي الربح')+'</div>'
    +'</div>'
-   +(F.waste>0?'<div class="warnbox">⚠ '+t('There is waste: ','فيه هالك: ')+'<b>'+fm(F.waste)+' '+t('pieces','قطع')+'</b> '+t('worth ','بقيمة ')+'<b>'+fm(F.wasteValue)+' '+cur()+'</b>'+t(', taken off the profit on its own.','، وبيتخصم لوحده من الربح.')+'</div>':'')
+   +(F.waste>0?'<div class="warnbox">⚠ '+t('There is waste: ','فيه هالك: ')+'<b>'+fm(F.waste)+' '+t('pieces','قطع')+'</b> '+t('worth ','بقيمة ')+'<b>'+fm(F.wasteValue)+' '+cur()+'</b>'+t(', taken off the cost of the goods.','، وبيتخصم من تكلفة البضاعة.')+'</div>':'')
    +'<p class="hint" style="margin-top:12px">'+t('Shipping collected on its own: ','الشحن المحصّل لوحده: ')+'<b>'+fm(F.ship)+' '+cur()+'</b> · '
      +t('orders: ','الطلبات: ')+'<b>'+F.orders+'</b> · '
-     +t('net profit = sales − cost of the goods − expenses − waste.','صافي الربح = المبيعات − تكلفة البضاعة − المصاريف − الهالك.')+'</p>';
+     +t('the waste is taken off the cost of the goods. Net profit = sales − cost of the goods − expenses.','الهالك بيتخصم من تكلفة البضاعة. صافي الربح = المبيعات − تكلفة البضاعة − المصاريف.')+'</p>';
   const sel=document.getElementById('fmon');if(sel)sel.onchange=e=>{MON=e.target.value;loadFin()};
   drawExp();drawCost();
 }
@@ -100,16 +101,24 @@ function drawExp(){
 function resetExp(){EDX='';const f=document.getElementById('fef');if(f){f.reset();f.at.value=today();document.getElementById('fecancel').style.display='none'}}
 function resetCost(){EDC='';const f=document.getElementById('fcf');if(f){f.reset();f.at.value=today();f.waste.value=0;document.getElementById('fccancel').style.display='none';preview()}}
 function today(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+/* a small note that goes away by itself, so nothing is left sitting on top of the table */
+let TOASTT=null;
+function toast(msg){
+  let el=document.getElementById('fintoast');
+  if(!el){el=document.createElement('div');el.id='fintoast';document.body.appendChild(el)}
+  el.textContent=msg;el.classList.add('on');
+  clearTimeout(TOASTT);TOASTT=setTimeout(()=>el.classList.remove('on'),3000);
+}
 function drawCost(){
   const box=document.getElementById('fctab');if(!box)return;
   const rows=(F.cos||[]).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
-  box.innerHTML=rows.length?'<table class="fintab"><thead><tr><th>'+t('Date','التاريخ')+'</th><th>'+t('Product','المنتج')+'</th><th>'+t('Pieces','القطع')+'</th><th>'+t('Total cost','إجمالي التكلفة')+'</th><th>'+t('Cost a piece','تكلفة القطعة')+'</th><th>'+t('Waste value','قيمة الهالك')+'</th><th>'+t('Profit a piece','ربح القطعة')+'</th><th></th></tr></thead><tbody>'
+  box.innerHTML=rows.length?'<table class="fintab"><thead><tr><th>'+t('Date','التاريخ')+'</th><th>'+t('Product','المنتج')+'</th><th>'+t('Pieces','القطع')+'</th><th>'+t('Total cost','إجمالي التكلفة')+'</th><th>'+t('After the waste','بعد خصم الهالك')+'</th><th>'+t('Cost a piece','تكلفة القطعة')+'</th><th>'+t('Waste value','قيمة الهالك')+'</th><th>'+t('Profit a piece','ربح القطعة')+'</th><th></th></tr></thead><tbody>'
     +rows.map(x=>'<tr'+(x.id===EDC?' class="finrow-edit"':'')+'><td class="n"><bdi dir="ltr">'+esc(x.at)+'</bdi></td><td>'+esc(x.name)+'</td><td class="n">'+fm(x.qty)+(x.waste>0?' <small style="color:#b3200a">('+t('waste ','هالك ')+fm(x.waste)+')</small>':'')+'</td>'
-      +'<td class="n"><b>'+fm(x.total)+'</b></td><td class="n">'+fm(x.unit)+'</td><td class="n">'+(x.waste>0?'<b style="color:#b3200a">'+fm(x.wasteValue)+'</b>':'—')+'</td>'
+      +'<td class="n"><b>'+fm(x.total)+'</b></td><td class="n"><b style="color:#005550">'+fm(x.cost)+'</b></td><td class="n">'+fm(x.unit)+'</td><td class="n">'+(x.waste>0?'<b style="color:#b3200a">'+fm(x.wasteValue)+'</b>':'—')+'</td>'
       +'<td class="n">'+(x.sell>0?'<b style="color:'+(x.unitProfit>=0?'#1b7f4b':'#b3200a')+'">'+fm(x.unitProfit)+'</b>':'—')+'</td>'
       +'<td>'+(can('finance.edit')?'<div class="finacts"><button class="btn ghost sm" type="button" data-ecost="'+esc(x.id)+'">'+t('Edit','تعديل')+'</button>'
       +'<button class="btn ghost sm" type="button" data-dcost="'+esc(x.id)+'">'+t('Delete','امسح')+'</button></div>':'')+'</td></tr>').join('')
-    +'</tbody></table>'+'<p class="hint" style="margin-top:8px">'+t('Total cost of the goods: ','إجمالي تكلفة البضاعة: ')+'<b>'+fm(F.cogs)+' '+cur()+'</b></p>'
+    +'</tbody></table>'+'<p class="hint" style="margin-top:8px">'+t('Total cost of the goods, after the waste: ','إجمالي تكلفة البضاعة بعد خصم الهالك: ')+'<b>'+fm(F.cogs)+' '+cur()+'</b></p>'
     :'<p class="hint">'+t('No print batches in this month yet.','مفيش دفعات طباعة في الشهر ده لسه.')+'</p>';
   box.querySelectorAll('[data-ecost]').forEach(b=>b.onclick=()=>{
     const x=(F.cos||[]).find(v=>v.id===b.dataset.ecost);if(!x)return;EDC=x.id;
@@ -126,12 +135,13 @@ function preview(){
   const f=document.getElementById('fcf'),box=document.getElementById('fcprev');if(!f||!box)return;
   const pr=+f.print.value||0,q=+f.qty.value||0,pk=+f.pack.value||0,sh=+f.ship.value||0,se=+f.sell.value||0;
   const wa2=+f.waste.value||0,total=pr+pk+sh,good=Math.max(0,q-wa2),unit=q>0?total/q:0,up=se>0&&q>0?se-unit:0,ut=up*good,wv=unit*wa2;
+  if(!(q>0&&total>0)){box.innerHTML='<p class="hint" style="margin:0">'+t('Fill the printing and how many pieces and the numbers appear here.','املا الطباعة وعدد القطع عشان الحساب يظهر هنا.')+'</p>';return}
   box.innerHTML='<div><b>'+fm(good)+'</b><small>'+t('Good pieces','القطع السليمة')+'</small></div>'
    +'<div><b>'+fm(q2(unit))+' '+cur()+'</b><small>'+t('Cost of one piece','تكلفة القطعة')+'</small></div>'
-   +'<div><b style="color:'+(up>=0?'#1b7f4b':'#b3200a')+'">'+(se>0?fm(q2(up))+' '+cur():'—')+'</b><small>'+t('Profit of one piece','ربح القطعة')+'</small></div>'
+   +'<div><b style="color:'+(se>0?(up>=0?'#1b7f4b':'#b3200a'):'inherit')+'">'+(se>0?fm(q2(up))+' '+cur():'—')+'</b><small>'+t('Profit of one piece','ربح القطعة')+'</small></div>'
    +'<div><b>'+fm(q2(total))+' '+cur()+'</b><small>'+t('Total cost','إجمالي التكلفة')+'</small></div>'
-   +'<div><b style="color:'+(ut>=0?'#1b7f4b':'#b3200a')+'">'+(se>0?fm(q2(ut))+' '+cur():'—')+'</b><small>'+t('Total profit','إجمالي الربح')+'</small></div>'
-   +'<div><b style="color:'+(wv>0?'#b3200a':'inherit')+'">'+fm(q2(wv))+' '+cur()+'</b><small>'+t('Waste value','قيمة الهالك')+'</small></div>';
+   +'<div><b style="color:'+(se>0?(ut>=0?'#1b7f4b':'#b3200a'):'inherit')+'">'+(se>0?fm(q2(ut))+' '+cur():'—')+'</b><small>'+t('Total profit','إجمالي الربح')+'</small></div>'
+   +'<div><b style="color:'+(wv>0?'#b3200a':'inherit')+'">'+(wa2>0?fm(q2(wv))+' '+cur():'—')+'</b><small>'+t('Waste value','قيمة الهالك')+'</small></div>';
 }
 function printReport(){
   if(!F)return;
@@ -143,17 +153,16 @@ function printReport(){
    +'<p style="margin:0;opacity:.75">'+t('Month: ','الشهر: ')+'<bdi dir="ltr">'+esc(mon)+'</bdi></p>'
    +'<div class="pcard">'
      +'<div><small>'+t('Sales (no shipping)','المبيعات (بدون شحن)')+'</small><b>'+fm(F.sales)+' '+cur()+'</b></div>'
-     +'<div><small>'+t('Cost of the goods','تكلفة البضاعة')+'</small><b>'+fm(F.cogs)+' '+cur()+'</b></div>'
+     +'<div><small>'+t('Cost of the goods (after the waste)','تكلفة البضاعة (بعد خصم الهالك)')+'</small><b>'+fm(F.cogs)+' '+cur()+'</b></div>'
      +'<div><small>'+t('Expenses','المصاريف')+'</small><b>'+fm(F.expenses)+' '+cur()+'</b></div>'
-     +'<div><small>'+t('Waste value','قيمة الهالك')+'</small><b>'+fm(F.wasteValue||0)+' '+cur()+'</b></div>'
      +'<div><small>'+t('Net profit','صافي الربح')+'</small><b><bdi dir="ltr">'+(F.profit<0?'\u2212'+fm(-F.profit):fm(F.profit))+'</bdi> '+cur()+'</b></div>'
    +'</div>'
    +'<p style="font-size:.85rem;opacity:.8">'+t('Shipping collected on its own: ','الشحن المحصّل لوحده: ')+fm(F.ship)+' '+cur()+' · '+t('orders: ','الطلبات: ')+F.orders+'</p>'
-   +'<p style="font-size:.85rem;opacity:.7">'+t('Net profit = sales − cost of the goods − expenses − waste.','صافي الربح = المبيعات − تكلفة البضاعة − المصاريف − الهالك.')+'</p>'
+   +'<p style="font-size:.85rem;opacity:.7">'+t('The waste is taken off the cost of the goods. Net profit = sales − cost of the goods − expenses.','الهالك بيتخصم من تكلفة البضاعة. صافي الربح = المبيعات − تكلفة البضاعة − المصاريف.')+'</p>'
    +(F.waste>0?'<p style="font-size:.85rem;color:#b3200a"><b>'+t('Waste: ','الهالك: ')+fm(F.waste)+' '+t('pieces worth ','قطع بقيمة ')+fm(F.wasteValue)+' '+cur()+'</b></p>':'')
    +'<h2>'+t('Print batches','دفعات الطباعة')+'</h2>'
-   +(cos.length?'<table><thead><tr><th>'+t('Date','التاريخ')+'</th><th>'+t('Product','المنتج')+'</th><th>'+t('Pieces','القطع')+'</th><th>'+t('Waste','الهالك')+'</th><th>'+t('Printing','الطباعة')+'</th><th>'+t('Packaging','التغليف')+'</th><th>'+t('Transport','النقل')+'</th><th>'+t('Total cost','إجمالي التكلفة')+'</th><th>'+t('Cost a piece','تكلفة القطعة')+'</th><th>'+t('Waste value','قيمة الهالك')+'</th></tr></thead><tbody>'
-      +cos.map(x=>'<tr><td><bdi dir="ltr">'+esc(x.at)+'</bdi></td><td>'+esc(x.name)+'</td><td>'+fm(x.qty)+'</td><td>'+fm(x.waste||0)+'</td><td>'+fm(x.print)+'</td><td>'+fm(x.pack)+'</td><td>'+fm(x.ship)+'</td><td>'+fm(x.total)+'</td><td>'+fm(x.unit)+'</td><td>'+fm(x.wasteValue||0)+'</td></tr>').join('')+'</tbody></table>':'<p style="opacity:.7">'+t('Nothing here.','مفيش حاجة هنا.')+'</p>')
+   +(cos.length?'<table><thead><tr><th>'+t('Date','التاريخ')+'</th><th>'+t('Product','المنتج')+'</th><th>'+t('Pieces','القطع')+'</th><th>'+t('Waste','الهالك')+'</th><th>'+t('Printing','الطباعة')+'</th><th>'+t('Packaging','التغليف')+'</th><th>'+t('Transport','النقل')+'</th><th>'+t('Total cost','إجمالي التكلفة')+'</th><th>'+t('After the waste','بعد خصم الهالك')+'</th><th>'+t('Cost a piece','تكلفة القطعة')+'</th><th>'+t('Waste value','قيمة الهالك')+'</th></tr></thead><tbody>'
+      +cos.map(x=>'<tr><td><bdi dir="ltr">'+esc(x.at)+'</bdi></td><td>'+esc(x.name)+'</td><td>'+fm(x.qty)+'</td><td>'+fm(x.waste||0)+'</td><td>'+fm(x.print)+'</td><td>'+fm(x.pack)+'</td><td>'+fm(x.ship)+'</td><td>'+fm(x.total)+'</td><td>'+fm(x.cost)+'</td><td>'+fm(x.unit)+'</td><td>'+fm(x.wasteValue||0)+'</td></tr>').join('')+'</tbody></table>':'<p style="opacity:.7">'+t('Nothing here.','مفيش حاجة هنا.')+'</p>')
    +'<h2>'+t('Expenses','المصاريف')+'</h2>'
    +(exp.length?'<table><thead><tr><th>'+t('Date','التاريخ')+'</th><th>'+t('Expense','المصروف')+'</th><th>'+t('Amount','المبلغ')+'</th></tr></thead><tbody>'
       +exp.map(x=>'<tr><td><bdi dir="ltr">'+esc(x.at)+'</bdi></td><td>'+esc(x.name)+'</td><td>'+fm(x.amount)+'</td></tr>').join('')+'</tbody></table>':'<p style="opacity:.7">'+t('Nothing here.','مفيش حاجة هنا.')+'</p>')
@@ -206,7 +215,7 @@ adminPage('finance.view',body=>{
     const body={name:ef.name.value,amount:ef.amount.value,at:ef.at.value,month:MON};
     const r=await api(EDX?'/api/admin/expenses/'+EDX:'/api/admin/expenses',EDX?'PUT':'POST',body);
     btn.disabled=false;
-    if(r.ok){F=r.j;resetExp();draw();m.className='msg ok';m.textContent=t('Saved.','اتحفظ.')}
+    if(r.ok){F=r.j;resetExp();draw();m.className='msg';m.textContent='';toast(t('Saved.','اتحفظ.'))}
     else{m.className='msg err';m.textContent=errT((r.j||{}).error||'Error')}
   };
   document.getElementById('fecancel').onclick=()=>{resetExp();drawExp()};
@@ -218,7 +227,7 @@ adminPage('finance.view',body=>{
     const body={name:cf.name.value,print:cf.print.value,qty:cf.qty.value,pack:cf.pack.value,ship:cf.ship.value,sell:cf.sell.value,waste:cf.waste.value,at:cf.at.value,month:MON};
     const r=await api(EDC?'/api/admin/costs/'+EDC:'/api/admin/costs',EDC?'PUT':'POST',body);
     btn.disabled=false;
-    if(r.ok){F=r.j;resetCost();draw();m.className='msg ok';m.textContent=t('Saved.','اتحفظ.')}
+    if(r.ok){F=r.j;resetCost();draw();m.className='msg';m.textContent='';toast(t('Saved.','اتحفظ.'))}
     else{m.className='msg err';m.textContent=errT((r.j||{}).error||'Error')}
   };
   document.getElementById('fccancel').onclick=()=>{resetCost();drawCost()};
