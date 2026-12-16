@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><base href="/-/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Accounts and permissions | Hook</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css"><link rel="canonical" href="https://hook-agency-eg.github.io/-/accounts/"></head><body>
+<main>
+<section class="phero"><div class="wrap"><span class="script" data-ar="الإدارة">Admin</span><h1 data-ar="الحسابات والصلاحيات">Accounts and permissions</h1></div></section>
+<section style="padding-top:20px"><div class="wrap" id="dash"><p>…</p></div></section>
+</main><script src="config.js"></script><script src="seed.js"></script><script src="app.js"></script><script src="admin-ui.js"></script>
+<script>
+
+const PRESETS=[['Orders manager','مدير طلبات',['orders.view','orders.manage','reports.reply','requests.manage']],['Custom requests and chat','الطلبات الخاصة والشات',['requests.manage']],['Custom requests and their files','الطلبات الخاصة وملفاتها',['requests.manage','requests.files']],['Finance','المالية',['finance.view','finance.edit','orders.view']],['Stock and watermark','المخزون والواترمارك',['stock.manage']],['Reviews','الآراء',['reviews.manage']],['Content editor','محرر محتوى',['products.edit','portfolio.edit','content.edit']],['Marketing','تسويق',['dashboard.view','coupons.manage','orders.view']],['Full team member','عضو فريق كامل',['dashboard.view','orders.view','orders.manage','products.edit','portfolio.edit','content.edit','coupons.manage','shipping.manage','reports.reply','requests.manage','log.view','stock.manage','reviews.manage','finance.view','finance.edit']]];
+let ACC=null;
+function createAccountDialog(){
+  const d=document.createElement('dialog');document.body.appendChild(d);
+  d.innerHTML='<form><h3>'+t('Open an account for someone','افتح حساب لحد')+'</h3>'
+   +'<label><span>'+t('Name','الاسم')+'</span><input name="name" maxlength="60" required></label>'
+   +'<label><span>'+t('Username (he signs in with it)','اسم المستخدم (بيدخل بيه)')+'</span><input name="username" dir="ltr" maxlength="30" required autocomplete="off"></label>'
+   +'<label><span>'+t('Password','الباسورد')+'</span><input name="password" type="text" dir="ltr" minlength="6" required autocomplete="off" placeholder="'+t('at least 6 characters','6 حروف على الأقل')+'"></label>'
+   +'<label><span>'+t('Email (optional)','الإيميل (اختياري)')+'</span><input name="email" type="email" dir="ltr" autocomplete="off" placeholder="'+t('leave it empty and he will be asked for it','سيبه فاضي وهو هيتسأل عنه')+'"></label>'
+   +'<label><span>'+t('Who is this account for?','الحساب ده لمين؟')+'</span><select name="type"><option value="person">'+t('A person','شخص')+'</option><option value="bot">'+t('A bot','بوت')+'</option></select></label>'
+   +'<p class="hint" id="kindhint">'+t('A person is asked for his email the first time he opens the site.','الشخص بيتسأل عن إيمه أول ما يفتح الموقع.')+'</p>'
+   +'<label><span>'+t('Access','الصلاحيات')+'</span><select name="role"><option value="user">'+t('Client (no admin access)','عميل (من غير صلاحيات إدارة)')+'</option><option value="staff">'+t('Team member','عضو فريق')+'</option></select></label>'
+   +'<p class="msg err" id="cam"></p><div class="row"><button class="btn" type="submit">'+t('Create the account','اعمل الحساب')+'</button><button class="btn ghost" type="button" id="cac">'+t('Cancel','إلغاء')+'</button></div></form>';
+  const f=d.querySelector('form'),hint=d.querySelector('#kindhint');
+  const sync=()=>{hint.textContent=f.type.value==='bot'?t('A bot is never asked for an email.','البوت مش هيتسأل عن إيميل خالص.'):t('A person is asked for his email the first time he opens the site.','الشخص بيتسأل عن إيمه أول ما يفتح الموقع.')};
+  f.type.onchange=sync;sync();
+  d.querySelector('#cac').onclick=()=>{d.close();d.remove()};d.addEventListener('cancel',()=>d.remove());
+  f.onsubmit=async e=>{
+    e.preventDefault();
+    const b=f.querySelector('[type=submit]');b.disabled=true;d.querySelector('#cam').textContent='';
+    const r=await api('/api/admin/accounts/create','POST',{name:f.name.value,username:f.username.value,password:f.password.value,email:f.email.value,type:f.type.value,role:f.role.value});
+    if(r.ok){d.close();d.remove();afterSave()}
+    else{b.disabled=false;d.querySelector('#cam').textContent=errT(r.j.error||'Error')}
+  };
+  d.showModal();
+}
+
+const roleTxt=u=>u.role==='admin'?t('Owner','المالك'):u.role==='staff'?t('Team','فريق'):t('Client','عميل');
+function accessDialog(u,perms){
+  const d=document.createElement('dialog');document.body.appendChild(d);const has=new Set(u.perms||[]);
+  d.innerHTML='<form><h3>'+t('Access for ','صلاحيات ')+esc(u.name||u.username)+' <small dir="ltr">@'+esc(u.username)+'</small></h3>'
+   +'<label><span>'+t('Account type','نوع الحساب')+'</span><select name="role"><option value="user"'+(u.role==='user'?' selected':'')+'>'+t('Client (no admin access)','عميل (من غير صلاحيات إدارة)')+'</option><option value="staff"'+(u.role==='staff'?' selected':'')+'>'+t('Team member','عضو فريق')+'</option></select></label>'
+   +'<div id="stf"><label><span>'+t('Job title (shown in his menu)','المسمى الوظيفي (بيظهر في قايمته)')+'</span><input name="title" maxlength="40" value="'+esc(u.title||'')+'" placeholder="'+t('e.g. Orders manager','مثلاً: مدير طلبات')+'"></label>'
+   +'<p style="font-weight:700;margin:10px 0 6px">'+t('Quick presets','اختيارات سريعة')+'</p><div class="btns">'+PRESETS.map((p,i)=>'<button type="button" class="btn ghost sm" data-ps="'+i+'">'+t(p[0],p[1])+'</button>').join('')+'</div>'
+   +'<p style="font-weight:700;margin:12px 0 6px">'+t('Permissions','الصلاحيات')+'</p>'+perms.map(p=>'<label class="chk perm"><input type="checkbox" name="perm" value="'+p+'"'+(has.has(p)?' checked':'')+'><span>'+t(...PERM_TXT[p])+'</span></label>').join('')+'</div>'
+   +'<p class="msg err" id="am"></p><div class="row"><button class="btn" type="submit">'+t('Save','حفظ')+'</button><button class="btn ghost" type="button" id="ac">'+t('Cancel','إلغاء')+'</button></div></form>';
+  const f=d.querySelector('form'),sync=()=>{d.querySelector('#stf').style.display=f.role.value==='staff'?'':'none'};f.role.onchange=sync;sync();
+  d.querySelectorAll('[data-ps]').forEach(b=>b.onclick=()=>{const p=PRESETS[b.dataset.ps];f.querySelectorAll('[name=perm]').forEach(c=>c.checked=p[2].includes(c.value));if(!f.title.value)f.title.value=p[0]});
+  d.querySelector('#ac').onclick=()=>{d.close();d.remove()};d.addEventListener('cancel',()=>d.remove());
+  f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('[type=submit]');b.disabled=true;const r=await api('/api/admin/accounts/'+u.id,'PUT',{role:f.role.value,title:f.title.value,perms:[...f.querySelectorAll('[name=perm]:checked')].map(c=>c.value)});
+    if(r.ok){d.close();d.remove();afterSave()}else{b.disabled=false;$('am').textContent=errT(r.j.error||'Error')}};
+  d.showModal();
+}
+adminPage('accounts.view',async body=>{
+  const owner=ME.role==='admin';let rows=ST.users;
+  if(owner){const r=await api('/api/admin/accounts','POST',{});if(r.ok)ACC=r.j}
+  const byName={};if(ACC)ACC.users.forEach(u=>byName[u.username]=u);
+  body.innerHTML='<div class="card"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap"><h3 style="margin:0">'+t('Accounts created on the site','الحسابات اللي اتعملت على الموقع')+' ('+rows.length+')</h3>'+(owner?'<button class="btn sm" type="button" id="accnew">'+t('Open an account for someone','افتح حساب لحد')+'</button>':'')+'</div>'
+   +(owner?'<p style="opacity:.85;margin-bottom:10px">'+t('Give any account a job title and choose exactly what it can do. Team members see only their own pages in the account menu. Only you (the main admin) can change this.','اديّ أي حساب مسمى وظيفي وحدد بالظبط يقدر يعمل إيه. أعضاء الفريق بيشوفوا صفحاتهم بس في قايمة الحساب. إنت بس (الأدمن الأساسي) اللي تقدر تغيّر ده.')+'</p>':'')
+   +tbl([t('Name','الاسم'),t('Username','اسم المستخدم'),t('Email','الإيميل'),t('Person or bot','شخص/بوت'),t('Type','النوع'),t('Job title / access','المسمى والصلاحيات'),t('Orders','الطلبات'),t('Spent','دفع'),t('Joined','التسجيل'),''],rows.map(u=>{const a=byName[u.username]||u,perms=a.perms||[];
+     return '<tr><td>'+esc(u.name)+'</td><td>'+esc(u.username)+'</td><td dir="ltr">'+esc(u.email||'')+'</td><td><span class="badge">'+((a.type||'person')==='bot'?t('Bot','بوت'):t('Person','شخص'))+'</span></td><td><span class="badge '+(u.role==='admin'?'cs-active':u.role==='staff'?'cs-scheduled':'')+'">'+roleTxt(u)+'</span></td><td>'+(u.role==='staff'?'<b>'+esc(u.title||'')+'</b><br><small>'+perms.map(p=>esc(t(...PERM_TXT[p]))).join(' · ')+'</small>':'-')+'</td><td>'+u.orders+'</td><td>'+fm(u.spent)+'</td><td>'+esc(day(u.at))+'</td><td>'+(owner&&u.role!=='admin'&&a.id?'<button class="btn ghost sm" data-acc="'+esc(u.username)+'">'+t('Access','الصلاحيات')+'</button>':'')+'</td></tr>'}))+'</div>';
+});
+document.addEventListener('click',e=>{const n=e.target.closest('#accnew');if(n){createAccountDialog();return}const b=e.target.closest('[data-acc]');if(!b||!ACC)return;accessDialog(ACC.users.find(u=>u.username===b.dataset.acc),ACC.perms)});
+
+</script></body></html>

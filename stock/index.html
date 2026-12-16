@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><base href="/-/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stock | Hook</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css"><link rel="canonical" href="https://hook-agency-eg.github.io/-/stock/"></head><body>
+<main>
+<section class="phero"><div class="wrap"><span class="script" data-ar="الإدارة">Admin</span><h1 data-ar="المخزون">Stock</h1></div></section>
+<section style="padding-top:20px"><div class="wrap" id="dash"><p>…</p></div></section>
+</main><script src="config.js"></script><script src="seed.js"></script><script src="app.js"></script><script src="admin-ui.js"></script>
+<script>
+
+
+/* ---------- the shortages sheet ----------
+   Built from his own data: the remaining quantity comes from the inventory, the demand from every order
+   line ever recorded, grouped by the product code. The bands are cut on the share of units sold, and the
+   sheet says so in its own header so the numbers can be checked instead of trusted blindly. */
+function shortagesRows(){
+  const sold={},meta={};
+  (DB.products||[]).forEach(p=>{meta[p.id]=p});
+  (ST.orders||[]).forEach(o=>{(o.items||[]).forEach(i=>{
+    const k=String(i.sku||i.code||i.id||i.name||'').trim();if(!k)return;
+    sold[k]=(sold[k]||0)+(+i.q||+i.qty||1);
+  })});
+  const rows=(ST.inventory||[]).map(p=>{
+    const code=String(p.sku||p.code||'').trim();
+    const m=meta[p.id];
+    const name=String((m&&(L(m.name)||m.name))||p.name||'').trim();
+    const stock=p.stock==null?null:+p.stock;
+    const q=sold[code]||0;
+    return {code:code,name:name,stock:stock,q:q};
+  });
+  const sellers=rows.filter(r=>r.q>0).map(r=>r.q).sort((a,b)=>a-b);
+  const n=sellers.length;
+  const q40=n?sellers[Math.max(0,Math.floor(n*0.40)-1)]:0;
+  const q70=n?sellers[Math.max(0,Math.floor(n*0.70)-1)]:0;
+  const q90=n?sellers[Math.max(0,Math.floor(n*0.90)-1)]:0;
+  rows.forEach(r=>{
+    r.band = r.q<=0?'معدوم'
+      : r.q<=q40?'قليل'
+      : r.q<=q70?'متوسط'
+      : r.q<=q90?'فوق متوسط':'عالي';
+  });
+  const ord={'معدوم':0,'قليل':1,'متوسط':2,'فوق متوسط':3,'عالي':4};
+  rows.sort((a,b)=>(ord[b.band]-ord[a.band])||(a.stock===null?1:(b.stock===null?-1:a.stock-b.stock))||a.code.localeCompare(b.code));
+  return {rows,q40,q70,q90,n};
+}
+function shortagesCsv(){
+  const {rows,q40,q70,q90,n}=shortagesRows();
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const lines=[];
+  lines.push([q('ورقة النواقص - Hook'),q('Shortages sheet')].join(','));
+  lines.push([q('تاريخ التصدير'),q(new Date().toLocaleString('en-GB'))].join(','));
+  lines.push([q('طريقة حساب الطلب'),q('مجموع القطع المبيعة لكل كود من كل الطلبات المسجلة، ثم تقسيم الأصناف اللي عليها مبيعات حسب الترتيب: أقل 40% قليل، لحد 70% متوسط، لحد 90% فوق متوسط، أعلى 10% عالي. الأصناف اللي مبيعاتها صفر = معدوم.')].join(','));
+  lines.push([q('حدود الشرائح بالقطع'),q('قليل ≤ '+q40+' · متوسط ≤ '+q70+' · فوق متوسط ≤ '+q90+' · عالي > '+q90+' (عدد الأصناف اللي عليها مبيعات: '+n+')')].join(','));
+  lines.push('');
+  lines.push([q('الكود'),q('اسم الصنف'),q('الكمية المتبقية'),q('الطلب')].join(','));
+  rows.forEach(r=>lines.push([q(r.code),q(r.name),q(r.stock==null?'':r.stock),q(r.band)].join(',')));
+  return lines.join('\r\n');
+}
+window.hkShortages=async function(){
+  const {rows,q40,q70,q90,n}=shortagesRows();
+  const secOf=id=>{const p=(DB.products||[]).filter(x=>x.id===id)[0];return p?String(catName('shop',p.cat)||''):''};
+  const short=[['الكود','اسم الصنف','القسم','الكمية المتبقية','اتباع','شريحة الطلب'],
+    ...rows.map(r=>[r.code,r.name,secOf(r.id),r.stock==null?'':+r.stock,+(r.sold||0),r.band])];
+  const inv=[['الكود','اسم الصنف','القسم','المخزون','اتباع','الحالة'],
+    ...ST.inventory.slice().sort((a,b)=>String(a.sku||'').localeCompare(String(b.sku||''))).map(p=>{
+      const st=p.stock==null?'من غير تتبع':p.stock<=0?'خلص':p.stock<=5?'قرب يخلص':'تمام';
+      return [p.sku||'-',p.name,secOf(p.id),p.stock==null?'':+p.stock,+(p.sold||0),st];})];
+  const how=[['ورقة النواقص - Hook'],['تاريخ التصدير',new Date().toLocaleString('en-GB')],[],
+    ['طريقة الحساب','مجموع القطع المبيعة لكل كود من كل الطلبات المسجلة، ثم تقسيم الأصناف اللي عليها مبيعات: أقل 40% قليل، لحد 70% متوسط، لحد 90% فوق متوسط، أعلى 10% عالي. الأصناف اللي مبيعاتها صفر = معدوم.'],
+    ['حدود الشرائح بالقطع','قليل ≤ '+q40+' · متوسط ≤ '+q70+' · فوق متوسط ≤ '+q90+' · عالي > '+q90],
+    ['عدد الأصناف اللي عليها مبيعات',+n],
+    [],['الأعمدة فيها فلتر','كل شيت فيه فلتر على العناوين، تقدر تفلتر وتترتب من غير ما تلمس البيانات']];
+  await saveXlsx('hook-shortages-'+new Date().toISOString().slice(0,10)+'.xlsx',[
+    ['النواقص',short,[14,42,22,16,12,16]],
+    ['المخزون كله',inv,[14,42,22,12,12,14]],
+    ['الطريقة',how,[34,90]]
+  ]);
+};
+adminPage('stock.manage',body=>{
+  const inv=[...ST.inventory].sort((a,b)=>((a.stock==null)-(b.stock==null))||((a.stock||0)-(b.stock||0))),w=DB.watermark||{};
+  /* the split is built from the product data itself: it uses the same section name the shop card
+     shows, so a section he adds to a product in the admin appears here on its own, no code change */
+  const meta={};(DB.products||[]).forEach(p=>{meta[p.id]=p});
+  /* the tabs are the main sections only: a product sits under its main category, so picking a section
+     shows everything inside it whatever the sub-section or the tag on the card says */
+  const secOf=id=>{const p=meta[id];if(!p)return '';return String(catName('shop',p.cat)||'').trim()};
+  const NOCAT=t('No category','بدون قسم');
+  const order=[];cats('shop').forEach(c=>{order.push(L(c.name))});
+  const secs=[];inv.forEach(p=>{const s=secOf(p.id)||NOCAT;if(secs.indexOf(s)<0)secs.push(s)});
+  secs.sort((a,b)=>{const ia=order.indexOf(a),ib=order.indexOf(b);return ((ia<0?1e9:ia)-(ib<0?1e9:ib))||a.localeCompare(b,'ar')});
+  /* no "All" tab: it opens on the first section in the same order the chips use */
+  let act=secs[0]||'',q='';
+  const nameOf=p=>{const m=meta[p.id];return m?L(m.name):p.name};
+  const hit=p=>{const s=secOf(p.id)||NOCAT;
+    return !q||(String(p.sku||'').toLowerCase().includes(q)||String(p.name||'').toLowerCase().includes(q)||String(nameOf(p)||'').toLowerCase().includes(q)||s.toLowerCase().includes(q))};
+  const rowsOf=()=>inv.filter(p=>hit(p)&&(!act||(secOf(p.id)||NOCAT)===act));
+  const countFor=s=>inv.filter(p=>hit(p)&&(!s||(secOf(p.id)||NOCAT)===s)).length;
+  function paint(){
+    const tabs=$('invtabs'),bod=$('invbody');if(!tabs||!bod)return;
+    tabs.innerHTML=secs.map(s=>'<button type="button" data-sec="'+esc(s)+'" aria-pressed="'+(s===act)+'">'+esc(s)+' ('+countFor(s)+')</button>').join('');
+    const rows=rowsOf();
+    bod.innerHTML=rows.length?tbl([t('Code','الكود'),t('Product','المنتج'),t('Stock','المخزون'),t('Sold','اتباع'),t('Status','الحالة'),''],rows.map(p=>{const st=p.stock==null?['-',t('Not tracked','من غير تتبع')]:p.stock<=0?['out',t('Out of stock','خلص')]:p.stock<=5?['low',t('Low','قرب يخلص')]:['ok',t('OK','تمام')];return '<tr><td dir="ltr">'+esc(p.sku||'-')+'</td><td>'+esc(p.name)+'</td><td><b>'+(p.stock==null?'∞':fm(p.stock))+'</b> '+esc(unitTxt(p.unit,2))+'</td><td>'+fm(p.sold)+'</td><td><span class="badge st-'+st[0]+'">'+st[1]+'</span></td><td><button class="btn ghost sm" data-prod="'+esc(p.id)+'">'+t('Edit','تعديل')+'</button></td></tr>'})):empty('Nothing matches this search.','مفيش حاجة مطابقة للبحث ده.');
+  }
+  body.innerHTML='<div class="card" id="invt"><div class="oh"><h3 style="margin:0">'+t('Inventory','المخزون')+'</h3><button class="btn ghost" id="short" style="margin-inline-start:auto">'+t('Shortages sheet','ورقة النواقص')+'</button></div>'
+   +(inv.length?'<div class="invbar"><input id="invq" class="invq" type="search" autocomplete="off" placeholder="'+t('Search by code or name','دوّر بالكود أو الاسم')+'" aria-label="'+t('Search the inventory','دوّر في المخزون')+'"></div><div class="tabs" id="invtabs"></div><div id="invbody"></div><p style="opacity:.7;margin-top:8px;font-size:.9rem">'+t('Set the stock quantity and the product code from "Edit". Leave the stock empty to not track a product.','حدد كمية المخزون وكود المنتج من "تعديل". سيب المخزون فاضي لو مش عايز تتابع الكمية.')+'</p>':empty('No products.','مفيش منتجات.'))+'</div>'
+'';
+  if($('invq'))$('invq').oninput=e=>{q=e.target.value.trim().toLowerCase();paint()};
+  if($('invtabs'))$('invtabs').onclick=e=>{const b=e.target.closest('[data-sec]');if(!b)return;act=b.dataset.sec;paint()};
+  paint();
+  if($('short'))$('short').onclick=()=>window.hkShortages();
+});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-prod]');if(b)adminEdit('products',b.dataset.prod)});
+
+</script></body></html>
