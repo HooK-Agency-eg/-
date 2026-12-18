@@ -7,14 +7,86 @@
 <section style="padding-top:20px"><div class="wrap" id="dash"><p>…</p></div></section>
 </main><script src="config.js"></script><script src="seed.js"></script><script src="app.js"></script><script src="admin-ui.js"></script>
 <script>
-
+/* the settings screen: two tabs, one save button each, and everything lands in DB.shipping */
+let SH_TAB=(location.hash==='#price')?'price':'ship';
 adminPage('shipping.manage',body=>{
-  const sh=DB.shipping||{enabled:true,regions:[]};
-  body.innerHTML='<div class="card"><div class="oh"><h3 style="margin:0">'+t('Governorates and shipping fees','المحافظات وتكلفة الشحن')+'</h3><div class="btns" style="margin-inline-start:auto"><button class="btn" id="shipbtn">'+t('Edit governorates and fees','تعديل المحافظات والتكلفة')+'</button></div></div>'
-   +'<p style="margin:10px 0">'+t('Shipping is','الشحن')+' <span class="badge '+(sh.enabled?'cs-active':'cs-disabled')+'">'+(sh.enabled?t('ON','شغّال'):t('OFF','مقفول'))+'</span> · '+(sh.mode==='optional'?t('Customer chooses delivery or collection','العميل يختار توصيل أو استلام'):t('Delivery is always included','التوصيل دايماً داخل في الطلب'))+' · '+sh.regions.length+' '+t('governorates','محافظة')+'. '+t('Customers choose their governorate in the cart and the fee is added to the total.','العميل بيختار محافظته في السلة والتكلفة بتتضاف على الإجمالي.')+'</p>'
-   +(function(){const p=sh.post||{};return '<p style="margin:10px 0">'+t('Egyptian Post','البريد المصري')+' <span class="badge '+(p.on!==false?'cs-active':'cs-disabled')+'">'+(p.on!==false?t('ON','شغّال'):t('OFF','مقفول'))+'</span> · '+(p.branch!==false?t('the customer can pick it up from the post office','العميل يقدر يستلم من المكتب'):t('delivery to the door only','توصيل للباب بس'))+' · '+(p.askGov!==false?t('asks which governorate the office is in','بيسأل المحافظة اللي فيها المكتب'):t('does not ask the governorate','مش بيسأل المحافظة'))+'.</p>'})()
-   +tbl([t('Governorate','المحافظة'),t('Fee','التكلفة')],sh.regions.map(g=>'<tr><td>'+esc(L(g.name))+'</td><td><b>'+fm(g.fee)+' '+cur()+'</b></td></tr>'))+'</div>';
-  $('shipbtn').onclick=()=>shipEditor();
-},false);
+  const sh=DB.shipping||{},eta=sh.eta||{},cur0=sh.currency||{},free=sh.free||{},ex=sh.extra||{},p=sh.post||{};
+  const val=v=>v==null?'':String(v);
+  const F=(lab,hint,el)=>'<label><span>'+lab+'</span><small>'+hint+'</small>'+el+'</label>';
+  const tab=(k,en,ar)=>'<button type="button" class="shtab'+(SH_TAB===k?' on':'')+'" data-shtab="'+k+'">'+t(en,ar)+'</button>';
+  const head='<div class="shtabs" role="tablist">'+tab('ship','Shipping','الشحن')+tab('price','Prices and payment','الأسعار والدفع')+'</div>';
 
+  const shipTab=()=>
+    '<div class="card"><h3 style="margin:0 0 4px">'+t('Delivery time','مدة التوصيل')+'</h3>'
+     +'<p class="sethint">'+t('The sentence the customer reads at checkout and on the custom requests page.','الجملة اللي العميل بيقراها في صفحة الدفع وفي صفحة الطلبات الخاصة.')+'</p>'
+     +'<div class="shset">'
+      +F(t('In Arabic','بالعربي'),t('Shown when the site is in Arabic.','بتظهر لما الموقع عربي.'),'<input id="s-eta-ar" dir="rtl" value="'+esc(eta.ar||'')+'" placeholder="3 لـ 5 أيام عمل">')
+      +F(t('In English','بالإنجليزي'),t('Shown when the site is in English.','بتظهر لما الموقع إنجليزي.'),'<input id="s-eta-en" dir="ltr" value="'+esc(eta.en||'')+'" placeholder="3 to 5 working days">')
+     +'</div></div>'
+
+    +'<div class="card"><h3 style="margin:0 0 4px">'+t('Free shipping','الشحن المجاني')+'</h3>'
+     +'<p class="sethint">'+t('When the cart reaches the minimum, the shipping becomes zero and the customer reads "free shipping".','لما السلة توصل للحد الأدنى، الشحن يبقى صفر والعميل بيشوف «شحن مجاني».')+'</p>'
+     +'<label class="chk"><input type="checkbox" id="s-free-on"'+(free.on?' checked':'')+'><span>'+t('Turn free shipping on','شغّل الشحن المجاني')+'</span></label>'
+     +'<div class="shset">'
+      +F(t('Minimum order for free shipping','أقل قيمة للسلة عشان الشحن يبقى مجاني'),t('Goods only, after the coupon, without the shipping.','على قيمة البضاعة بس، بعد الكوبون، من غير الشحن.'),'<input id="s-free-min" type="number" min="0" step="any" dir="ltr" value="'+val(free.min)+'" placeholder="0">')
+     +'</div></div>'
+
+    +'<div class="card"><h3 style="margin:0 0 4px">'+t('Extra fee','رسوم إضافية')+'</h3>'
+     +'<p class="sethint">'+t('A separate line in the cart and on the invoice, under the name you write here.','بتظهر كسطر منفصل في السلة وعلى الفاتورة، بالاسم اللي بتكتبه هنا.')+'</p>'
+     +'<label class="chk"><input type="checkbox" id="s-ex-on"'+(ex.on?' checked':'')+'><span>'+t('Turn the extra fee on','شغّل الرسوم الإضافية')+'</span></label>'
+     +'<div class="shset">'
+      +F(t('Fee name in Arabic','اسم الرسوم بالعربي'),t('What the customer reads in the cart.','اللي العميل بيقراه في السلة.'),'<input id="s-ex-ar" dir="rtl" value="'+esc((ex.label||{}).ar||'')+'" placeholder="مثال: رسوم تغليف">')
+      +F(t('Fee name in English','اسم الرسوم بالإنجليزي'),t('The same name in English.','نفس الاسم بالإنجليزي.'),'<input id="s-ex-en" dir="ltr" value="'+esc((ex.label||{}).en||'')+'" placeholder="for example: packaging">')
+      +F(t('Value','القيمة'),t('A fixed amount, or a percentage of the goods.','مبلغ ثابت، أو نسبة من قيمة البضاعة.'),'<input id="s-ex-val" type="number" min="0" step="any" dir="ltr" value="'+val(ex.value)+'" placeholder="0">')
+      +F(t('Type','النوع'),t('Fixed amount in the currency, or a percentage.','مبلغ ثابت بالعملة، أو نسبة مئوية.'),'<select id="s-ex-type"><option value="amount"'+(ex.type!=='percent'?' selected':'')+'>'+t('Fixed amount','مبلغ ثابت')+'</option><option value="percent"'+(ex.type==='percent'?' selected':'')+'>'+t('Percentage %','نسبة %')+'</option></select>')
+     +'</div></div>'
+
+    +'<div class="card"><h3 style="margin:0 0 4px">'+t('Extra kilo price','سعر الكيلو الزيادة')+'</h3>'
+     +'<p class="sethint">'+t('Saved for later: it will be charged on the weight once the weight is set on the order.','بيتحفظ للمستقبل: هيتحسب على الوزن لما الوزن يتحدد على الطلب.')+'</p>'
+     +'<div class="shset">'
+      +F(t('Price per extra kilo','سعر الكيلو الزيادة'),t('Leave it empty and nothing is charged.','سيبه فاضي ومفيش حاجة بتتحسب.'),'<input id="s-kg" type="number" min="0" step="any" dir="ltr" value="'+val(sh.perKg)+'" placeholder="—">')
+     +'</div></div>'
+
+    +'<div class="card"><div class="oh"><h3 style="margin:0">'+t('Governorates and shipping fees','المحافظات وتكلفة الشحن')+'</h3><div class="btns" style="margin-inline-start:auto"><button class="btn" id="shipbtn" type="button">'+t('Edit governorates and fees','تعديل المحافظات والتكلفة')+'</button></div></div>'
+     +'<p style="margin:10px 0">'+t('Shipping is','الشحن')+' <span class="badge '+(sh.enabled!==false?'cs-active':'cs-disabled')+'">'+(sh.enabled!==false?t('ON','شغّال'):t('OFF','مقفول'))+'</span> · '+(sh.mode==='optional'?t('Customer chooses delivery or collection','العميل يختار توصيل أو استلام'):t('Delivery is always included','التوصيل دايماً داخل في الطلب'))+' · '+(sh.regions||[]).length+' '+t('governorates','محافظة')+'. '+t('Customers choose their governorate in the cart and the fee is added to the total.','العميل بيختار محافظته في السلة والتكلفة بتتضاف على الإجمالي.')+'</p>'
+     +'<p style="margin:10px 0">'+t('Egyptian Post','البريد المصري')+' <span class="badge '+(p.on!==false?'cs-active':'cs-disabled')+'">'+(p.on!==false?t('ON','شغّال'):t('OFF','مقفول'))+'</span> · '+(p.branch!==false?t('the customer can pick it up from the post office','العميل يقدر يستلم من المكتب'):t('delivery to the door only','توصيل للباب بس'))+' · '+(p.askGov!==false?t('asks which governorate the office is in','بيسأل المحافظة اللي فيها المكتب'):t('does not ask the governorate','مش بيسأل المحافظة'))+'.</p>'
+     +tbl([t('Governorate','المحافظة'),t('Fee','التكلفة')],(sh.regions||[]).map(g=>'<tr><td>'+esc(L(g.name))+'</td><td><b>'+fm(g.fee)+' '+cur()+'</b></td></tr>'))
+     +'</div>'
+    +'<div class="card shsave"><div class="shfoot"><button class="btn" type="button" id="s-save">'+t('Save the shipping settings','احفظ إعدادات الشحن')+'</button><p class="msg" id="s-msg"></p></div></div>';
+
+  const priceTab=()=>
+    '<div class="card"><h3 style="margin:0 0 4px">'+t('Currency','العملة')+'</h3>'
+     +'<p class="sethint">'+t('The word that appears next to every price on the site.','الكلمة اللي بتظهر جنب كل سعر في الموقع.')+'</p>'
+     +'<div class="shset">'
+      +F(t('In Arabic','بالعربي'),t('For example: ج.م','مثال: ج.م'),'<input id="s-cur-ar" dir="rtl" value="'+esc(cur0.ar||'')+'" placeholder="ج.م">')
+      +F(t('In English','بالإنجليزي'),t('For example: EGP','مثال: EGP'),'<input id="s-cur-en" dir="ltr" value="'+esc(cur0.en||'')+'" placeholder="EGP">')
+     +'</div></div>'
+
+    +'<div class="card"><h3 style="margin:0 0 4px">'+t('Deposit','العربون')+'</h3>'
+     +'<p class="sethint">'+t('The part the customer pays before we confirm a cash-on-delivery order.','الجزء اللي العميل بيدفعه قبل ما نأكد طلب الدفع عند الاستلام.')+'</p>'
+     +'<div class="shset">'
+      +F(t('Deposit percentage %','نسبة العربون %'),t('Of the goods value, without the shipping.','من قيمة البضاعة، من غير الشحن.'),'<input id="s-dep-pct" type="number" min="1" max="100" step="1" dir="ltr" value="'+esc((((DB.pay||{}).dep)||30))+'" placeholder="30">')
+      +F(t('Round the deposit up to','العربون يتقرّب لفوق لـ'),t('So the deposit never comes out short. Empty or 0 means no rounding.','عشان العربون ميجيش ناقص. فاضي أو 0 معناها من غير تقريب.'),'<input id="s-dep-round" type="number" min="0" step="1" dir="ltr" value="'+esc(sh.depositRound==null?5:sh.depositRound)+'" placeholder="5">')
+     +'</div></div>'
+    +'<div class="card shsave"><div class="shfoot"><button class="btn" type="button" id="s-save2">'+t('Save the prices and payment settings','احفظ إعدادات الأسعار والدفع')+'</button><p class="msg" id="s-msg2"></p></div></div>';
+
+  body.innerHTML=head+(SH_TAB==='ship'?shipTab():priceTab());
+  body.querySelectorAll('.card,.tabs').forEach(el=>el.dataset.w='1');
+  body.querySelectorAll('[data-shtab]').forEach(b=>b.onclick=()=>{SH_TAB=b.dataset.shtab;redraw()});
+  const sb=$('shipbtn');if(sb)sb.onclick=()=>shipEditor();
+
+  const save=async(payload,msg,btn)=>{
+    btn.disabled=true;msg.className='msg';msg.textContent=t('Saving...','بيحفظ...');
+    const r=await api('/api/admin/shipping','PUT',payload);
+    if(r.ok){if(r.j.content){DB=r.j.content;try{localStorage.setItem('hookdb',JSON.stringify(DB))}catch(x){}}
+      msg.className='msg';msg.textContent='✓ '+t('Saved','اتحفظ');btn.disabled=false;
+    }else{btn.disabled=false;msg.className='msg err';msg.textContent=errT(r.j.error||'Error')}
+  };
+  const b1=$('s-save');
+  if(b1)b1.onclick=()=>save({eta:{ar:$('s-eta-ar').value.trim(),en:$('s-eta-en').value.trim()},perKg:$('s-kg').value,
+    freeOn:$('s-free-on').checked,freeMin:$('s-free-min').value,
+    extraOn:$('s-ex-on').checked,extraLabel:{ar:$('s-ex-ar').value.trim(),en:$('s-ex-en').value.trim()},extraValue:$('s-ex-val').value,extraType:$('s-ex-type').value},$('s-msg'),b1);
+  const b2=$('s-save2');
+  if(b2)b2.onclick=()=>save({currency:{ar:$('s-cur-ar').value.trim(),en:$('s-cur-en').value.trim()},depositPct:$('s-dep-pct').value,depositRound:$('s-dep-round').value},$('s-msg2'),b2);
+},false);
 </script></body></html>

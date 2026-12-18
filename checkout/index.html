@@ -120,7 +120,7 @@ function draw(){
       +'</div></div>'
     /* 3 · payment */
     +'<div class="card"><h3>3 · '+t('How you pay','طريقة الدفع')+'</h3>'+payBlock
-      +'<p class="hint shipnote">🛵 '+t('Shipping takes 3 to 5 days.','الشحن بياخد من 3 لـ 5 أيام.')+'</p>'
+      +'<p class="hint shipnote">🛵 '+t('Delivery','التوصيل')+': '+esc(etaTxt())+'</p>'
       +'<div id="depblock"'+(CK.pay==='cod'?'':' hidden')+'>'
         +'<div class="depbox"><div class="sr"><span>'+t('Deposit '+pct()+'% (before we confirm)','عربون '+pct()+'% (قبل ما نأكد)')+'</span><b id="pdep">'+money(dep)+'</b></div>'
         +'<div class="sr"><span>'+t('Remaining on delivery','الباقي عند الاستلام')+'</span><b id="pdue">'+money(due)+'</b></div></div>'
@@ -216,12 +216,20 @@ function savedAddrHTML(){
 }
 
 /* the money lines of the summary, on their own, so a quantity change can rewrite them without touching the page */
+function shipLineHTML(c){
+  if(!CK.ship)return t('Pickup from the branch','استلام من الفرع');
+  if(CK.post)return t('Egyptian Post','البريد المصري')+' — '+(CK.postMode==='branch'?t('pick up from the post office','استلام من مكتب البريد'):CK.postMode==='door'?t('delivery to the door','توصيل للباب'):t('choose how you get it','اختار طريقة الاستلام'))+' — '+(postGovName()?postGovName()+' — ':'')+t('shipping set after review','الشحن يتحدد بعد المراجعة');
+  if(CK.custom)return t('set after we agree','يتحدد بعد الاتفاق');
+  if(!CK.region)return t('Choose your governorate','اختار المحافظة');
+  return c.fee?money(c.fee):'<b class="free">'+t('Free','مجاني')+'</b>';
+}
 function sumRowsHTML(c){
   const dep=depOf(c),due=Math.round((c.total-dep)*100)/100;
   return '<div class="sr"><span>'+t('Items','الحاجات')+'</span><b>'+money(c.sub)+'</b></div>'
     +(c.disc?'<div class="sr"><span>'+t('Coupon','كوبون')+' '+esc(CP.code)+(cpWhere(CP)?'<br><small>'+t('on ','على ')+esc(cpWhere(CP))+t(' only',' بس')+'</small>':'')+'</span><b>−'+money(c.disc)+'</b></div>':'')
     +(c.auto?'<div class="sr"><span>🎁 '+t('Automatic offer','عرض تلقائي')+'</span><b>−'+money(c.auto)+'</b></div>':'')
-    +'<div class="sr" id="shipline"><span>'+t('Shipping','الشحن')+'</span><b>'+(CK.ship?(CK.post?t('Egyptian Post','البريد المصري')+' — '+(CK.postMode==='branch'?t('pick up from the post office','استلام من مكتب البريد'):CK.postMode==='door'?t('delivery to the door','توصيل للباب'):t('choose how you get it','اختار طريقة الاستلام'))+' — '+(postGovName()?postGovName()+' — ':'')+t('shipping set after review','الشحن يتحدد بعد المراجعة'):(CK.custom?t('set after we agree','يتحدد بعد الاتفاق'):(CK.region?money(c.fee):t('Choose your governorate','اختار المحافظة')))):t('Pickup from the branch','استلام من الفرع'))+'</b></div>'
+    +'<div class="sr" id="shipline"><span>'+t('Shipping','الشحن')+'</span><b>'+shipLineHTML(c)+'</b></div>'
+    +(c.extra?'<div class="sr"><span>'+esc(extraFeeName())+'</span><b>+'+money(c.extra)+'</b></div>':'')
     +'<div class="sr total"><span id="totlab">'+(CK.ship&&(CK.custom||CK.post)?t('Total for the products','إجمالي المنتجات'):t('Total','الإجمالي'))+'</span><b>'+money(c.total)+'</b></div>'
     +(CK.pay==='cod'?'<div class="sr dep"><span>'+t('Deposit '+pct()+'% now','عربون '+pct()+'% دلوقتي')+'</span><b id="depline">'+money(dep)+'</b></div><div class="sr dep"><span>'+t('On delivery','عند الاستلام')+'</span><b id="dueline">'+money(due)+'</b></div>':'')
     +(CK.ship&&CK.custom?'<p class="hint" id="custnote">'+t('The shipping for your place is not in the list, so we agree it with you on WhatsApp before anything is paid.','الشحن لمكانك مش في القايمة، فبنتفق عليه معاك على واتساب قبل أي دفع.')+'</p>':'');
@@ -299,7 +307,7 @@ function applyPostMode(){
 }
 function paintSum(){
   const c=calc(),line=$('shipline');
-  if(line)line.innerHTML='<span>'+t('Shipping','الشحن')+'</span><b>'+(CK.ship?(CK.post?t('Egyptian Post','البريد المصري')+' — '+(CK.postMode==='branch'?t('pick up from the post office','استلام من مكتب البريد'):CK.postMode==='door'?t('delivery to the door','توصيل للباب'):t('choose how you get it','اختار طريقة الاستلام'))+' — '+(postGovName()?postGovName()+' — ':'')+t('shipping set after review','الشحن يتحدد بعد المراجعة'):(CK.custom?t('set after we agree','يتحدد بعد الاتفاق'):(CK.region?money(c.fee):t('Choose your governorate','اختار المحافظة')))):t('Pickup from the branch','استلام من الفرع'))+'</b>';
+  if(line)line.innerHTML='<span>'+t('Shipping','الشحن')+'</span><b>'+shipLineHTML(c)+'</b>';
   const tot=document.querySelector('.cosum .sr.total b');if(tot)tot.textContent=money(c.total);
   /* every place that shows the deposit or what is left for the courier comes from this one calculation,
      so the summary and the payment card can never disagree */
