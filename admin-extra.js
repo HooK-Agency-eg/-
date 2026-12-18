@@ -83,6 +83,7 @@
     return '<div class="ordcell">'
       +'<div><b>'+fm(total)+' '+cur()+'</b>'+(x.shipTbd?' <span class="badge" style="background:#b3200a;color:#fffdef;font-weight:800">'+T('shipping not set','مستني الشحن')+'</span>':'')+'</div>'
       +(sh&&+sh.fee?'<div class="dim">'+T('shipping ','شحن ')+fm(sh.fee)+'</div>':'')
+      +((x.extraFee&&+x.extraFee>0)?'<div class="dim">'+T('extra fee ','رسوم إضافية ')+fm(x.extraFee)+'</div>':'')
       +(x.pay==='cod'&&x.dep?'<div class="dim">'+T('deposit ','عربون ')+fm(x.dep)+' · '+T('on delivery ','عند الاستلام ')+fm(x.due)+'</div>':'')
       +(conf?'<div class="dim">'+T('paid ','مدفوع ')+fm(paid)+' · '+T('remaining ','متبقي ')+'<b>'+fm(Math.max(0,total-paid))+'</b></div>':'')
       +'</div>';

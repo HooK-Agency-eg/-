@@ -2,8 +2,8 @@
 let ST=null,PAGE_PERM='',PAGE_DRAW=null;
 const ago=s=>{try{const d=new Date(s);if(!d||isNaN(d))return '';const p=n=>String(n).padStart(2,'0'),h=d.getHours(),h12=h%12||12,AR=(typeof ar==='function')?ar():true;return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' \u00B7 '+p(h12)+':'+p(d.getMinutes())+(h<12?(AR?' \u0635':' AM'):(AR?' \u0645':' PM'))}catch(e){return ''}};
 const day=s=>String(s||'').slice(0,10);
-const kpi=(n,en,a)=>'<div class="card kpi"><b>'+n+'</b>'+t(en,a)+'</div>';
-const tbl=(head,rows)=>'<div class="scroll"><table><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+rows.join('')+'</table></div>';
+const kpi=(n,en,a)=>'<div class="card kpi"><b>'+n+'</b><span class="kl">'+t(en,a)+'</span></div>';
+const tbl=(head,rows,cls)=>'<div class="scroll'+(cls?' '+cls:'')+'"><table><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+rows.join('')+'</table></div>';
 const empty=(en,a)=>'<p style="opacity:.7">'+t(en,a)+'</p>';
 const ORD={new:['new','جديد'],post:['post','مستني تحديد الشحن'],confirmed:['confirmed','مؤكد'],out:['out','خرج للتوصيل'],done:['done','تم'],cancelled:['cancelled','ملغي']};
 const CST={active:['Active','شغّال'],disabled:['Disabled','متوقف'],scheduled:['Scheduled','مجدول'],expired:['Expired','انتهى'],'used up':['Used up','خلص عدد الاستخدام']};
@@ -86,7 +86,7 @@ function invoiceDom(o){
   return '<div style="background:#fe502d;color:#fffdef;padding:26px 36px;display:flex;justify-content:space-between;align-items:center"><img src="logo-cream.png" style="height:46px" alt="Hook"><div style="text-align:'+ot+'"><div style="font-size:26px;font-weight:800">'+T('INVOICE','فاتورة')+'</div><div style="font-size:15px">'+esc(ex.inv||o.id)+'</div></div></div>'
    +'<div style="padding:28px 36px;font-size:14px;line-height:1.7"><div style="display:flex;justify-content:space-between;gap:20px;margin-bottom:22px"><div><b>'+T('Billed to','فاتورة إلى')+'</b><br>'+who.map(x=>esc(x)).join('<br>')+'</div><div style="text-align:'+ot+'"><b>'+T('Date','التاريخ')+'</b><br>'+esc(day(o.at))+'<br><b>'+T('Status','الحالة')+'</b><br>'+esc(T(...(ORD[o.status]||[o.status,o.status])))+'</div></div>'
    +'<table style="width:100%;border-collapse:collapse"><tr style="background:#fdfbee"><th style="'+td+'text-align:'+al+'">'+T('Item','الصنف')+'</th><th style="'+td+'">'+T('Qty','الكمية')+'</th><th style="'+td+'">'+T('Price','السعر')+'</th><th style="'+td+'text-align:'+ot+'">'+T('Total','الإجمالي')+'</th></tr>'+rows
-   +sm(T('Subtotal','المجموع'),fm(ex.subtotal!=null?ex.subtotal:o.total)+' '+cu)+(ex.discount?sm(T('Coupon ','كوبون ')+esc((ex.coupon||{}).code||''),'- '+fm(ex.discount)+' '+cu):'')+(sh?sm(T('Shipping','الشحن')+(sh.region==='post'?' ('+(sh.post==='branch'?T('post office pickup','استلام من المكتب'):T('to the door','توصيل للباب'))+')':''),fm(sh.fee)+' '+cu):'')+sm(T('Total','الإجمالي'),fm(o.total)+' '+cu,true)+pay+'</table>'
+   +sm(T('Subtotal','المجموع'),fm(ex.subtotal!=null?ex.subtotal:o.total)+' '+cu)+(ex.discount?sm(T('Coupon ','كوبون ')+esc((ex.coupon||{}).code||''),'- '+fm(ex.discount)+' '+cu):'')+(sh?sm(T('Shipping','الشحن')+(sh.region==='post'?' ('+(sh.post==='branch'?T('post office pickup','استلام من المكتب'):T('to the door','توصيل للباب'))+')':''),fm(sh.fee)+' '+cu):'')+((ex.extraFee&&+ex.extraFee>0)?sm(ex.extraLabel?((lang==='ar'?(ex.extraLabel.ar||ex.extraLabel.en):(ex.extraLabel.en||ex.extraLabel.ar))):T('Extra fee','رسوم إضافية'),fm(ex.extraFee)+' '+cu):'')+sm(T('Total','الإجمالي'),fm(o.total)+' '+cu,true)+pay+'</table>'
    +'<p style="margin-top:34px;color:#555;font-size:13px">'+T('Thank you for your order.','شكراً لطلبك.')+'<br>'+esc(DB.contact.email)+'</p></div>';
 }
 async function invoicePdf(o,btn){

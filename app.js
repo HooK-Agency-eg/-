@@ -140,7 +140,7 @@ const cats=k=>(DB&&DB.categories&&DB.categories[k])||DEFCATS[k];
 const catType=id=>(cats('shop').find(x=>x.id===id)||{}).type||'product';
 const catName=(k,id)=>{const c=cats(k).find(x=>x.id===id);return c?L(c.name):''};
 const pdef=p=>Object.assign({sub:'',qa:[],sizes:[],long:{en:'',ar:''},benefits:[],specs:[],rentPrice:0,noCatDisc:false,spec:{en:'',ar:''},license:'buy',period:'month',demoUrl:'',demoUser:'',demoPass:'',kind:'product',unit:'item',pricing:'total',min:1,step:1,amount:0,disc:0,discType:'percent',discPrice:0,discEnds:'',cat:'packages',episodes:0,hours:0,desc:{en:'',ar:''},tag:{en:'',ar:''},per:{en:'',ar:''},items:[],img:'',imgs:[],sku:'',stock:null,sold:0,added:''},p);
-const cur=()=>t('EGP','ج.م');
+const cur=()=>{const c=(DB&&DB.shipping&&DB.shipping.currency)||{};return t(c.en||'EGP',c.ar||'ج.م')};
 const discOn=(p,now)=>{if(p.discEnds&&!(Date.parse(p.discEnds)>(now||Date.now())))return false;return p.discType==='price'?(+p.discPrice>0&&+p.discPrice<+p.price):+p.disc>0};
 /* a discount on a whole section reaches every product of it that has no discount of its own and is not excluded */
 const catOf=id=>cats('shop').find(x=>x.id===id)||null;
@@ -252,7 +252,8 @@ let CK={email:'',ship:true,name:'',phone:'',region:'',address:'',custom:false,pl
 const saveCK=()=>{try{localStorage.setItem('hookck',JSON.stringify(CK))}catch(e){}};
 /* his deposit percentage, set in the admin settings, and the deposit rounded up to the next 5 EGP so it is never short */
 const depPct=()=>{const p=+(((DB&&DB.pay)||{}).dep);return (p>0&&p<=100)?p:30};
-const roundUp5=v=>Math.ceil((Math.round(v*100)/100)/5)*5;
+const depRoundStep=()=>{const r=+((DB&&DB.shipping&&DB.shipping.depositRound));return (r>0&&r<=1000)?r:5};
+const roundUp5=v=>{const st=depRoundStep();return Math.ceil((Math.round(v*100)/100)/st)*st};
 function wmHTML(w,force){
   if(!w||!w.enabled||(!force&&w.mode!=='overlay'))return '';
   const item=w.type==='logo'?'<img src="logo-cream.png" alt="" draggable="false">':'<span>'+esc(w.text||'HOOK')+'</span>',st='--wo:'+Math.max(.05,w.opacity/100)+';--ws:'+(+w.size||16);
@@ -285,8 +286,20 @@ const regions=()=>(DB&&DB.shipping&&DB.shipping.enabled&&DB.shipping.regions)||[
 const shipMode=()=>((DB&&DB.shipping&&DB.shipping.mode)==='optional')?'optional':'required';
 const shipReq=()=>shipMode()==='required';
 const feeNow=()=>{if(!CK.ship)return 0;const g=regions().find(x=>x.id===CK.region);return g?+g.fee:0};
+/* the two switches from the settings screen: free shipping over a limit, and an extra fee on top */
+const shipCfg=()=>(DB&&DB.shipping)||{};
+const goodsNetOf=c=>Math.max(0,Math.round((c.sub-c.disc-(c.auto||0))*100)/100);
+const freeShipOn=c=>{const f=shipCfg().free||{};return !!(f.on&&+f.min>0&&CK.ship&&CK.region&&feeNow()>0&&goodsNetOf(c)>=+f.min)};
+const extraFeeOf=c=>{const x=shipCfg().extra||{};if(!x.on)return 0;const v=+x.value||0;return Math.round((x.type==='percent'?goodsNetOf(c)*v/100:v)*100)/100};
+const extraFeeName=()=>L((shipCfg().extra||{}).label)||t('Extra fee','رسوم إضافية');
+const etaTxt=()=>L((shipCfg().eta))||t('3 to 5 working days','من 3 لـ 5 أيام عمل');
 const cartItems=()=>cart.map(i=>({id:i.id,q:i.q,s:i.s||'',l:i.l||''}));
-function calc(){const sub=Math.round(cart.reduce((x,i)=>x+lineTotal(prod(i.id),i.q,i.s,i.l,cartQ(i.id)),0)*100)/100,disc=CP?Math.min(CP.amount,sub):0,auto=autoSum(),fee=feeNow();return{sub,disc,auto,fee,total:Math.round((sub-disc-auto+fee)*100)/100}}
+function calc(){const sub=Math.round(cart.reduce((x,i)=>x+lineTotal(prod(i.id),i.q,i.s,i.l,cartQ(i.id)),0)*100)/100,disc=CP?Math.min(CP.amount,sub):0,auto=autoSum();
+  const c={sub:sub,disc:disc,auto:auto,fee:feeNow(),extra:0,total:0};
+  if(freeShipOn(c))c.fee=0;
+  c.extra=extraFeeOf(c);
+  c.total=Math.round((sub-disc-auto+c.fee+c.extra)*100)/100;
+  return c}
 function saveCart(){try{localStorage.setItem(cartKey(),JSON.stringify(cart))}catch(e){}renderCart();if(CP)recheck();loadAuto()}
 /* the coupons that switch themselves on (for example: 3 stickers from a section = 10% off). The server decides. */
 const autoSum=()=>CP?0:Math.round(AUTO.reduce((a,x)=>a+(+x.amount||0),0)*100)/100;
@@ -315,7 +328,7 @@ function renderCart(){
     items.dataset.sig=sig;
   }
   const c=calc(),row=(l,v)=>`<div class="sr"><span>${l}</span><b>${v}</b></div>`;
-  $('sum').innerHTML=cart.length&&(c.disc||c.auto||c.fee)?row(t('Subtotal','المجموع'),fm(c.sub)+' '+cur())+(c.disc?row(t('Coupon ','كوبون ')+esc(CP.code),'-'+fm(c.disc)+' '+cur()):'')+(c.auto?row('🎁 '+t('Automatic offer','عرض تلقائي')+' ('+esc(AUTO.map(x=>x.code).join(', '))+')','-'+fm(c.auto)+' '+cur()):'')+(CK.ship&&c.fee?row(t('Shipping','الشحن'),'+'+fm(c.fee)+' '+cur()):''):'';
+  $('sum').innerHTML=cart.length&&(c.disc||c.auto||c.fee||c.extra)?row(t('Subtotal','المجموع'),fm(c.sub)+' '+cur())+(c.disc?row(t('Coupon ','كوبون ')+esc(CP.code),'-'+fm(c.disc)+' '+cur()):'')+(c.auto?row('🎁 '+t('Automatic offer','عرض تلقائي')+' ('+esc(AUTO.map(x=>x.code).join(', '))+')','-'+fm(c.auto)+' '+cur()):'')+(CK.ship&&(c.fee||freeShipOn(c))?row(t('Shipping','الشحن'),c.fee?'+'+fm(c.fee)+' '+cur():'<b class="free">'+t('Free','مجاني')+'</b>'):'')+(c.extra?row(esc(extraFeeName()),'+'+fm(c.extra)+' '+cur()):''):'';
   $('tot').textContent=cart.length?`${t('Total','الإجمالي')}: ${fm(c.total)} ${cur()}`:'';
   $('order').style.display=cart.length?'':'none';$('co').style.display=cart.length?'':'none';
 }
@@ -337,7 +350,7 @@ function ordErr(j){j=j||{};
   if(j.error==='Not enough stock')return t('Not enough stock for ','المخزون مش كفاية لـ ')+j.name+' ('+t('only ','المتاح ')+fm(j.left)+' '+t('left',' بس')+')';
   if(j.error==='Coupon minimum')return t('This coupon needs an order of at least ','الكوبون ده محتاج طلب بقيمة ')+fm(j.min)+' '+cur()+t('',' على الأقل');
   if(j.error==='Coupon needs items')return t('This coupon needs ','الكوبون ده محتاج ')+fm(j.need)+t(' pieces in the cart, and you have ',' قطعة في السلة وعندك ')+fm(j.have);
-  if(j.error==='cod_deposit')return t('Upload the photo of the 30% deposit first.','ارفع صورة تحويل العربون 30% الأول.');
+  if(j.error==='cod_deposit')return t('Upload the photo of the '+depPct()+'% deposit first.','ارفع صورة تحويل العربون '+depPct()+'% الأول.');
   if(j.error==='Coupon section')return t('This coupon only works on certain sections, and none of them is in your cart.','الكوبون ده بيشتغل على أقسام معيّنة ومفيش منها حاجة في سلتك.');
   return errT(j.error||'Error')}
 $('co').addEventListener('input',e=>{const i=e.target.id,v=e.target.value;
