@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><base href="/-/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ads | Hook</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css?v=117"><link rel="canonical" href="https://hook-agency-eg.github.io/-/ads/"></head><body>
+<main>
+<section class="phero"><div class="wrap"><span class="script" data-ar="الإدارة">Admin</span><h1 data-ar="الإعلانات">Ads</h1>
+<p data-ar="البار اللي بيظهر تحت الهيدر. كل إعلان بصورة للكمبيوتر وصورة للموبايل، وبالترتيب اللي تحبه.">The bar under the header. Every ad has a picture for a computer and one for a phone, in the order you like.</p></div></section>
+<section style="padding-top:20px"><div class="wrap" id="dash"><p>...</p></div></section>
+</main><script src="config.js?v=117"></script><script src="seed.js?v=117"></script><script src="app.js?v=117"></script><script src="admin-ui.js?v=117"></script>
+<script>
+/* the editor itself lives in admin.js, which is loaded here only after the account and the numbers are ready:
+   that is what used to throw "Cannot read properties of null (reading 'role')" */
+adminPage('products.edit',body=>{
+  body.innerHTML='<div class="card"><p class="hint" style="margin:0 0 14px">'+t('Turn the bar on, choose the pages it shows on, then add the ads: each one needs the wide picture and the phone picture.','شغّل البار، علّم الصفحات اللي يظهر فيها، وبعدين ضيف الإعلانات: كل إعلان محتاج صورة الكمبيوتر وصورة الموبايل.')+'</p><div id="adsroot"><p class="hint" id="adsload">'+t('Loading the ads…','بنجيب الإعلانات…')+'</p></div></div>';
+  const boxOf=()=>document.getElementById('adsroot');
+  /* the message is only for the case where nothing was ever drawn: a drawn editor is never wiped off the page */
+  const fail=()=>{const b=boxOf();if(!b||b.querySelector('.adsbox'))return;
+    b.innerHTML='<p class="msg err">'+t('The editor did not load. Reload the page.','المحرر ما حملش. اعمل تحديث للصفحة.')+'</p>'};
+  /* what is on the screen is the ads that were in the content when it was drawn, so the stamp is compared
+     again whenever the content arrives and the list is drawn again if it changed */
+  const stamp=()=>{const a=(window.DB&&DB.ads)||{};return JSON.stringify([(a.list||[]).length,a.on?1:0,a.size||null,!!a.pages])};
+  let drawn=null;
+  const paint=()=>{
+    if(typeof adsForm!=='function')return false;
+    const box=boxOf();if(!box)return false;
+    try{adsForm(box,null)}catch(e){
+      if(window.console)console.error('ads editor',e);
+      fail();return true
+    }
+    drawn=stamp();return true;
+  };
+  /* the card this editor lives in can be drawn again when the content arrives (or after a failed request), and
+     that used to take the row away with it. The rule now: while the page is open, a box without an editor is
+     drawn again — with his saved ads, or with the empty row that carries the two upload buttons. */
+  const ensure=()=>{const b=boxOf();if(b&&!b.querySelector('.adsbox'))paint()};
+  paint();
+  let n=0;
+  const iv=setInterval(()=>{
+    if(paint()){clearInterval(iv);return}
+    if(++n>24){clearInterval(iv);
+      const sc=document.createElement('script');sc.src='admin.js?v=117';
+      sc.onload=()=>{if(!paint())fail()};sc.onerror=fail;document.head.appendChild(sc)}
+  },250);
+  const watch=setInterval(ensure,400);
+  setTimeout(()=>{clearInterval(iv);clearInterval(watch);fail()},30000);
+  if(typeof onContent==='function')onContent(()=>{const b=boxOf();
+    if(stamp()!==drawn||!b||!b.querySelector('.adsbox'))paint()});
+});
+</script></body></html>

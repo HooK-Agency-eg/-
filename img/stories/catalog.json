@@ -1,0 +1,542 @@
+[
+ {
+  "sku": "ST-NAJM_SAGHIR",
+  "kind": "storybook",
+  "story": "najm-saghir",
+  "cat": "stories",
+  "sub": "adventure",
+  "name": {
+   "en": "A Little Star",
+   "ar": "نجم صغير"
+  },
+  "tag": {
+   "en": "Personalized story",
+   "ar": "قصة مخصصة"
+  },
+  "spec": {
+   "en": "A4 · 12 pages · your child in the story",
+   "ar": "A4 · ١٢ صفحة · طفلك جوه القصة"
+  },
+  "desc": {
+   "en": "A little star falls into the garden, and your child walks it back to its place in the sky.",
+   "ar": "نجمة صغيرة تسقط في حديقة البيت، والطفل بياخدها في رحلة صغيرة يرجّعها بيها لمكانها في السماء."
+  },
+  "long": {
+   "en": "",
+   "ar": ""
+  },
+  "items": [
+   {
+    "en": "Your child's name inside the story",
+    "ar": "اسم طفلك جوه القصة"
+   },
+   {
+    "en": "Their photo on the dedication page",
+    "ar": "صورة طفلك في صفحة الإهداء"
+   },
+   {
+    "en": "A dedication you write",
+    "ar": "إهداء بتكتبه بنفسك"
+   },
+   {
+    "en": "A4 portrait, 12 pages",
+    "ar": "A4 طولي، ١٢ صفحة"
+   }
+  ],
+  "price": 950,
+  "unit": "item",
+  "pricing": "total",
+  "min": 1,
+  "step": 1,
+  "stock": "",
+  "img": "img/story-najm-saghir.jpg",
+  "imgs": [],
+  "ready": 1
+ },
+ {
+  "sku": "ST-HURUFI_AWLA",
+  "kind": "storybook",
+  "story": "hurufi-awla",
+  "cat": "stories",
+  "sub": "edu",
+  "name": {
+   "en": "My First Letters",
+   "ar": "حروفي الأولى"
+  },
+  "tag": {
+   "en": "Personalized story",
+   "ar": "قصة مخصصة"
+  },
+  "spec": {
+   "en": "A4 · 12 pages · your child in the story",
+   "ar": "A4 · ١٢ صفحة · طفلك جوه القصة"
+  },
+  "desc": {
+   "en": "The letters fly out of the big book and each one teaches a word, until your child writes their name for the first time.",
+   "ar": "الحروف بتطلع من الكتاب الكبير وتطير حوالين الطفل، وكل حرف بيعرّفه على كلمة، لحد ما يكتب اسمه لأول مرة."
+  },
+  "long": {
+   "en": "",
+   "ar": ""
+  },
+  "items": [
+   {
+    "en": "Your child's name inside the story",
+    "ar": "اسم طفلك جوه القصة"
+   },
+   {
+    "en": "Their photo on the dedication page",
+    "ar": "صورة طفلك في صفحة الإهداء"
+   },
+   {
+    "en": "A dedication you write",
+    "ar": "إهداء بتكتبه بنفسك"
+   },
+   {
+    "en": "A4 portrait, 12 pages",
+    "ar": "A4 طولي، ١٢ صفحة"
+   }
+  ],
+  "price": 950,
+  "unit": "item",
+  "pricing": "total",
+  "min": 1,
+  "step": 1,
+  "stock": "",
+  "img": "img/story-hurufi-awla.jpg",
+  "imgs": [],
+  "ready": 1
+ },
+ {
+  "sku": "ST-FARIS_GHUYUM",
+  "kind": "storybook",
+  "story": "faris-ghuyum",
+  "cat": "stories",
+  "sub": "heroes",
+  "name": {
+   "en": "The Cloud Knight",
+   "ar": "فارس الغيوم"
+  },
+  "tag": {
+   "en": "Personalized story",
+   "ar": "قصة مخصصة"
+  },
+  "spec": {
+   "en": "A4 · 12 pages · your child in the story",
+   "ar": "A4 · ١٢ صفحة · طفلك جوه القصة"
+  },
+  "desc": {
+   "en": "A small cloud is stuck above the roof, and your child climbs the hills with it until it is home in the sky.",
+   "ar": "غيمة صغيرة عالقة فوق سطح البيت، والطفل بيلبس عبايته ويطلع معاها على التلال لحد ما يوصّلها لأهلها في السماء."
+  },
+  "long": {
+   "en": "",
+   "ar": ""
+  },
+  "items": [
+   {
+    "en": "Your child's name inside the story",
+    "ar": "اسم طفلك جوه القصة"
+   },
+   {
+    "en": "Their photo on the dedication page",
+    "ar": "صورة طفلك في صفحة الإهداء"
+   },
+   {
+    "en": "A dedication you write",
+    "ar": "إهداء بتكتبه بنفسك"
+   },
+   {
+    "en": "A4 portrait, 12 pages",
+    "ar": "A4 طولي، ١٢ صفحة"
+   }
+  ],
+  "price": 950,
+  "unit": "item",
+  "pricing": "total",
+  "min": 1,
+  "step": 1,
+  "stock": "",
+  "img": "img/story-faris-ghuyum.jpg",
+  "imgs": [],
+  "ready": 1
+ },
+ {
+  "sku": "ST-EID_MILADUK",
+  "kind": "storybook",
+  "story": "eid-miladuk",
+  "cat": "stories",
+  "sub": "occasions",
+  "name": {
+   "en": "Happy Birthday, Hero",
+   "ar": "عيد ميلادك يا بطل"
+  },
+  "tag": {
+   "en": "Personalized story",
+   "ar": "قصة مخصصة"
+  },
+  "spec": {
+   "en": "A4 · 12 pages · your child in the story",
+   "ar": "A4 · ١٢ صفحة · طفلك جوه القصة"
+  },
+  "desc": {
+   "en": "On their birthday your child helps the family all day, and in the evening a small cake surprises them.",
+   "ar": "يوم ميلاد الطفل، الصبح بيساعد أمه وأخته وبيسقي النبتة، وبالليل العيلة بتفاجئه بكعكة صغيرة."
+  },
+  "long": {
+   "en": "",
+   "ar": ""
+  },
+  "items": [
+   {
+    "en": "Your child's name inside the story",
+    "ar": "اسم طفلك جوه القصة"
+   },
+   {
+    "en": "Their photo on the dedication page",
+    "ar": "صورة طفلك في صفحة الإهداء"
+   },
+   {
+    "en": "A dedication you write",
+    "ar": "إهداء بتكتبه بنفسك"
+   },
+   {
+    "en": "A4 portrait, 12 pages",
+    "ar": "A4 طولي، ١٢ صفحة"
+   }
+  ],
+  "price": 950,
+  "unit": "item",
+  "pricing": "total",
+  "min": 1,
+  "step": 1,
+  "stock": "",
+  "img": "img/story-eid-miladuk.jpg",
+  "imgs": [],
+  "ready": 1
+ },
+ {
+  "sku": "ST-ARNOUB",
+  "kind": "storybook",
+  "story": "arnoub",
+  "cat": "stories",
+  "sub": "adventure",
+  "name": {
+   "en": "Arnoub and his Friend",
+   "ar": "أرنوب وصديقه"
+  },
+  "tag": {
+   "en": "Personalized story",
+   "ar": "قصة مخصصة"
+  },
+  "spec": {
+   "en": "A4 · 12 pages · your child in the story",
+   "ar": "A4 · ١٢ صفحة · طفلك جوه القصة"
+  },
+  "desc": {
+   "en": "A little rabbit is looking for his friend the sparrow, and your child helps until they free him from the branches.",
+   "ar": "أرنب صغير بيدوّر على صاحبه العصفور، والطفل بيساعده، ولحد ما يلاقوه عالق بين الأغصان ويطلّعوه."
+  },
+  "long": {
+   "en": "",
+   "ar": ""
+  },
+  "items": [
+   {
+    "en": "Your child's name inside the story",
+    "ar": "اسم طفلك جوه القصة"
+   },
+   {
+    "en": "Their photo on the dedication page",
+    "ar": "صورة طفلك في صفحة الإهداء"
+   },
+   {
+    "en": "A dedication you write",
+    "ar": "إهداء بتكتبه بنفسك"
+   },
+   {
+    "en": "A4 portrait, 12 pages",
+    "ar": "A4 طولي، ١٢ صفحة"
+   }
+  ],
+  "price": 950,
+  "unit": "item",
+  "pricing": "total",
+  "min": 1,
+  "step": 1,
+  "stock": "",
+  "img": "img/story-arnoub.jpg",
+  "imgs": [],
+  "ready": 1
+ },
+ {
+  "sku": "ST-KAWKAB_ALWAN",
+  "kind": "storybook",
+  "story": "kawkab-alwan",
+  "cat": "stories",
+  "sub": "adventure",
+  "name": {
+   "en": "Journey to the Planet of Colours",
+   "ar": "رحلة لكوكب الألوان"
+  },
+  "tag": {
+   "en": "Personalized story",
+   "ar": "قصة مخصصة"
+  },
+  "spec": {
+   "en": "A4 · 12 pages · your child in the story",
+   "ar": "A4 · ١٢ صفحة · طفلك جوه القصة"
+  },
+  "desc": {
+   "en": "A cardboard rocket takes your child to a planet that lost its colours, and their paint box brings them back.",
+   "ar": "صاروخ من كرتونة بيطير بالطفل لكوكب فقد ألوانه، والطفل بيفتح علبة ألوانه ويرجّع له الأخضر والأزرق والأحمر."
+  },
+  "long": {
+   "en": "",
+   "ar": ""
+  },
+  "items": [
+   {
+    "en": "Your child's name inside the story",
+    "ar": "اسم طفلك جوه القصة"
+   },
+   {
+    "en": "Their photo on the dedication page",
+    "ar": "صورة طفلك في صفحة الإهداء"
+   },
+   {
+    "en": "A dedication you write",
+    "ar": "إهداء بتكتبه بنفسك"
+   },
+   {
+    "en": "A4 portrait, 12 pages",
+    "ar": "A4 طولي، ١٢ صفحة"
+   }
+  ],
+  "price": 950,
+  "unit": "item",
+  "pricing": "total",
+  "min": 1,
+  "step": 1,
+  "stock": "",
+  "img": "img/story-kawkab-alwan.jpg",
+  "imgs": [],
+  "ready": 1
+ },
+ {
+  "sku": "ST-KANZ_ALMAA",
+  "kind": "storybook",
+  "story": "kanz-almaa",
+  "cat": "stories",
+  "sub": "adventure",
+  "name": {
+   "en": "Treasure Under the Water",
+   "ar": "كنز تحت الماية"
+  },
+  "tag": {
+   "en": "Personalized story",
+   "ar": "قصة مخصصة"
+  },
+  "spec": {
+   "en": "A4 · 12 pages · your child in the story",
+   "ar": "A4 · ١٢ صفحة · طفلك جوه القصة"
+  },
+  "desc": {
+   "en": "A little map points to a treasure in the sea, and your child dives to find that the real treasure is the sea itself.",
+   "ar": "خريطة صغيرة بتدل على كنز في البحر، والطفل بيغطس ويقابل السمك ونجم البحر، ويلاقي إن الكنز الحقيقي هو البحر نفسه."
+  },
+  "long": {
+   "en": "",
+   "ar": ""
+  },
+  "items": [
+   {
+    "en": "Your child's name inside the story",
+    "ar": "اسم طفلك جوه القصة"
+   },
+   {
+    "en": "Their photo on the dedication page",
+    "ar": "صورة طفلك في صفحة الإهداء"
+   },
+   {
+    "en": "A dedication you write",
+    "ar": "إهداء بتكتبه بنفسك"
+   },
+   {
+    "en": "A4 portrait, 12 pages",
+    "ar": "A4 طولي، ١٢ صفحة"
+   }
+  ],
+  "price": 950,
+  "unit": "item",
+  "pricing": "total",
+  "min": 1,
+  "step": 1,
+  "stock": "",
+  "img": "img/story-kanz-almaa.jpg",
+  "imgs": [],
+  "ready": 0
+ },
+ {
+  "sku": "ST-SHAGARAT_GEDDI",
+  "kind": "storybook",
+  "story": "shagarat-geddi",
+  "cat": "stories",
+  "sub": "adventure",
+  "name": {
+   "en": "Grandpa's Tree",
+   "ar": "شجرة الجد"
+  },
+  "tag": {
+   "en": "Personalized story",
+   "ar": "قصة مخصصة"
+  },
+  "spec": {
+   "en": "A4 · 12 pages · your child in the story",
+   "ar": "A4 · ١٢ صفحة · طفلك جوه القصة"
+  },
+  "desc": {
+   "en": "The big tree in grandpa's garden grows with the child who waters it, through all four seasons.",
+   "ar": "شجرة كبيرة في حديقة الجد زرعها وهو صغير، والطفل بيسقيها ويجمع ورقها، ويشوفها في الفصول الأربعة."
+  },
+  "long": {
+   "en": "",
+   "ar": ""
+  },
+  "items": [
+   {
+    "en": "Your child's name inside the story",
+    "ar": "اسم طفلك جوه القصة"
+   },
+   {
+    "en": "Their photo on the dedication page",
+    "ar": "صورة طفلك في صفحة الإهداء"
+   },
+   {
+    "en": "A dedication you write",
+    "ar": "إهداء بتكتبه بنفسك"
+   },
+   {
+    "en": "A4 portrait, 12 pages",
+    "ar": "A4 طولي، ١٢ صفحة"
+   }
+  ],
+  "price": 950,
+  "unit": "item",
+  "pricing": "total",
+  "min": 1,
+  "step": 1,
+  "stock": "",
+  "img": "img/story-shagarat-geddi.jpg",
+  "imgs": [],
+  "ready": 0
+ },
+ {
+  "sku": "ST-LAMMA_AKBAR",
+  "kind": "storybook",
+  "story": "lamma-akbar",
+  "cat": "stories",
+  "sub": "edu",
+  "name": {
+   "en": "When I Grow Up",
+   "ar": "لما أكبر"
+  },
+  "tag": {
+   "en": "Personalized story",
+   "ar": "قصة مخصصة"
+  },
+  "spec": {
+   "en": "A4 · 12 pages · your child in the story",
+   "ar": "A4 · ١٢ صفحة · طفلك جوه القصة"
+  },
+  "desc": {
+   "en": "Doctor, pilot, carpenter or teacher: your child finds out that all of them come down to helping people.",
+   "ar": "الطفل بيسأل نفسه هيبقى إيه لما يكبر: دكتور، طيار، نجّار، مدرّس، وبعدين بيفهم إن كلهم حاجة واحدة: يساعد الناس."
+  },
+  "long": {
+   "en": "",
+   "ar": ""
+  },
+  "items": [
+   {
+    "en": "Your child's name inside the story",
+    "ar": "اسم طفلك جوه القصة"
+   },
+   {
+    "en": "Their photo on the dedication page",
+    "ar": "صورة طفلك في صفحة الإهداء"
+   },
+   {
+    "en": "A dedication you write",
+    "ar": "إهداء بتكتبه بنفسك"
+   },
+   {
+    "en": "A4 portrait, 12 pages",
+    "ar": "A4 طولي، ١٢ صفحة"
+   }
+  ],
+  "price": 950,
+  "unit": "item",
+  "pricing": "total",
+  "min": 1,
+  "step": 1,
+  "stock": "",
+  "img": "img/story-lamma-akbar.jpg",
+  "imgs": [],
+  "ready": 0
+ },
+ {
+  "sku": "ST-YAD_WAHDA",
+  "kind": "storybook",
+  "story": "yad-wahda",
+  "cat": "stories",
+  "sub": "edu",
+  "name": {
+   "en": "One Hand",
+   "ar": "يد واحدة"
+  },
+  "tag": {
+   "en": "Personalized story",
+   "ar": "قصة مخصصة"
+  },
+  "spec": {
+   "en": "A4 · 12 pages · your child in the story",
+   "ar": "A4 · ١٢ صفحة · طفلك جوه القصة"
+  },
+  "desc": {
+   "en": "A sparrow falls from its nest, and your child asks for help until the whole street lifts it back together.",
+   "ar": "عصفور بيقع من عشه، والطفل مش قادر لوحده، فبيطلب مساعدة أخوه والجيران، ويرفعوا العش مع بعض."
+  },
+  "long": {
+   "en": "",
+   "ar": ""
+  },
+  "items": [
+   {
+    "en": "Your child's name inside the story",
+    "ar": "اسم طفلك جوه القصة"
+   },
+   {
+    "en": "Their photo on the dedication page",
+    "ar": "صورة طفلك في صفحة الإهداء"
+   },
+   {
+    "en": "A dedication you write",
+    "ar": "إهداء بتكتبه بنفسك"
+   },
+   {
+    "en": "A4 portrait, 12 pages",
+    "ar": "A4 طولي، ١٢ صفحة"
+   }
+  ],
+  "price": 950,
+  "unit": "item",
+  "pricing": "total",
+  "min": 1,
+  "step": 1,
+  "stock": "",
+  "img": "img/story-yad-wahda.jpg",
+  "imgs": [],
+  "ready": 0
+ }
+]
