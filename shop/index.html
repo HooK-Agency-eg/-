@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><base href="/-/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shop | Hook</title>
+<link rel="stylesheet" href="style.css?v=117"><link rel="canonical" href="https://hook-agency-eg.github.io/-/shop/"></head><body>
+<main>
+<section class="phero"><div class="wrap"><span class="script" data-ar="بنبيع إيه">What we sell</span><h1 data-ar="المتجر">Shop</h1>
+<p data-ar="اختار اللي يناسبك، ضيفه للسلة وابعت الطلب على واتساب.">Pick what you need, add it to your cart and send the order on WhatsApp.</p></div></section>
+<section style="padding-top:20px"><div class="wrap">
+<div class="shoptools"><div class="tabs" id="stabs" role="group" aria-label="Sections"></div>
+<label class="sortbox"><span data-ar="رتّب حسب">Sort by</span><select id="sorter"></select></label>
+<div class="viewsw" id="viewsw" role="group" aria-label="View"></div></div>
+<div class="shopsearch"><input id="sq" type="search" enterkeyhint="search" autocomplete="off" aria-label="Search"></div>
+<div class="tabs subtabs" id="subtabs" role="group" aria-label="Sub-sections"></div>
+<div id="custom"></div>
+<div id="deals"></div>
+<div class="grid shop" id="shop"></div>
+<div class="loadmore" id="more"></div>
+</div></section>
+</main><script src="config.js?v=117"></script><script src="seed.js?v=117"></script><script src="app.js?v=117"></script><script src="custom.js"></script>
+<script>
+const QS=new URLSearchParams(location.search);
+let urled=0,sc=QS.get('cat')||'all',ss=QS.get('sub')||'all',so='featured',timer=null,N=0,vw='auto',SQ=QS.get('q')||'';try{vw=localStorage.getItem('shopview2')||'auto';if(vw==='4x5'){vw='4x4';localStorage.setItem('shopview2',vw)}if(!VIEWS[vw])vw='auto'}catch(e){}
+/* how many per row, how many load at a time, and how wide the photo has to be */
+const VIEWS={auto:{c:0,b:12,w:480},'1':{c:1,b:8,w:900},'3x3':{c:3,b:9,w:360},'4x4':{c:4,b:16,w:300},'5x5':{c:5,b:25,w:280}};
+/* automatic is the default: the number of cards in a row comes from the width itself. It is only used to pick
+   the card styling (tight type when the row gets busy), because the grid's own auto-fit does the real work. */
+function viewNow(){const k=VIEWS[vw]?vw:'auto',v=VIEWS[k];let c=v.c;
+  if(k==='auto'){const w=Math.min(innerWidth*.92,1600)-40;c=innerWidth<560?5:Math.max(1,Math.min(5,Math.floor((w+20)/290)))}
+  return{k:k==='auto'?'':k,c:c,b:v.b,w:v.w,compact:c>=3&&innerWidth<700,narrow:c>=4}}
+const gridCls=v=>'grid shop'+(v.k?' v-'+v.k:' v-auto')+(v.narrow?' narrow':'')+(v.compact?' compact':'');
+const isAdmin=()=>ME&&ME.role==='admin';
+const SORTS=[['featured','Featured','المميز'],['best','Best selling','الأكثر مبيعاً'],['low','Lowest price','الأقل سعراً'],['high','Highest price','الأغلى سعراً'],['new','Newest','المضاف حديثاً']];
+const VICON={auto:['Auto','تلقائي',''],'1':['1','1','M3 4h18v7H3zM3 13h18v7H3z'],'3x3':['3×3','3×3',''],'4x4':['4×4','4×4',''],'5x5':['5×5','5×5','']};
+function leftTxt(ms){
+  const s=Math.max(0,Math.floor(ms/1000)),d=Math.floor(s/86400),h=String(Math.floor(s%86400/3600)).padStart(2,'0'),m=String(Math.floor(s%3600/60)).padStart(2,'0'),x=String(s%60).padStart(2,'0');
+  /* every number is its own island, so the day count and the clock stay in the right place in
+     Arabic (right to left) and in English, instead of the line flipping them around */
+  return (d?'<bdi>'+d+'</bdi> '+t(d==1?'day':'days','يوم')+' ':'')+'<bdi dir="ltr">'+h+':'+m+':'+x+'</bdi>';
+}
+const purl=p=>'/-/product/?id='+encodeURIComponent(p.id);
+/* a wall portrait in the grid: his photo drawn on the first material's mockup, so the card shows what he
+   is buying. The plain photo is still what opens when he taps the picture. */
+const pcardMat=p=>isPortrait(p)?(matsOf(p).filter(m=>m.img)[0]||null):null;
+function pcardShot(p,w,idx,burst){
+  const m=pcardMat(p);if(!m)return '';
+  const a=m.area||[12,12,76,76];
+  return '<div class="ptmock cardshot" aria-hidden="true"><img class="ptbase" src="'+esc(thumb(m.img,w))+'" alt="" loading="'+(idx<burst?'eager':'lazy')+'" decoding="async"><img class="ptart" src="'+esc(thumb(p.img,w))+'" alt="" loading="lazy" decoding="async" style="left:'+a[0]+'%;top:'+a[1]+'%;width:'+a[2]+'%;height:'+a[3]+'%"></div>';
+}
+function card(p,best,V,i){
+  const noP=pSoldOut(p),on=discOn(p)&&!noP,per=isPer(p),course=p.kind==='course',sys=p.kind==='system',tracked=p.stock!==null&&p.stock!==undefined,out=allOut(p)||noP,low=!p.sizes.length&&tracked&&p.stock>0&&p.stock<=5,opts=hasOpts(p);
+  /* the number on the card is the cheapest thing he can actually buy: the lowest size × material cell, or the
+     product's own price when it has no sizes. The discount is applied to it, never printed twice. */
+  const lic0=sys&&p.license==='both'?'buy':'',eBase=optPrice(p,'',lic0),mMin=matMin(p),rawE=(mMin!==null?mMin:eBase),e=unitPrice(p,rawE);
+  const sfx=sys?(licFor(p,lic0)==='rent'?' / '+perTxt(p):' · '+t('one-time','مرة واحدة'))+(p.license==='both'?' · '+t('or rent ','أو إيجار ')+fm(optPrice(p,'','rent'))+' / '+perTxt(p):''):per?' / '+unitTxt(p.unit,1):(p.unit!=='item'&&p.amount?' · '+t('pack of ','عبوة ')+fm(p.amount)+' '+unitTxt(p.unit,p.amount):(L(p.per)?' · '+esc(L(p.per)):''));
+  const label=L(p.tag)||subName(p.cat,p.sub)||catName('shop',p.cat),from=(mMin!==null||(p.sizes.length&&p.sizes.some(z=>+z.p>0&&+z.p!==+p.price)))?t('From ','يبدأ من '):'';
+  /* the card does not ask for the size or the material any more: the product page is where the customer
+     picks them, sees the photo change and sees the price. A system sold both ways still asks buy or rent here. */
+  const optsHTML=(sys&&p.license==='both'&&!out)?'<div class="optsel"><select data-opt="l" aria-label="'+t('Buy or rent','شراء أو إيجار')+'"><option value="buy">'+t('Buy','شراء')+' - '+fm(optPrice(p,'','buy'))+' '+cur()+'</option><option value="rent">'+t('Rent','إيجار')+' - '+fm(optPrice(p,'','rent'))+' '+cur()+' / '+perTxt(p)+'</option></select></div>':'';
+  return '<article class="card prod'+(on?' deal':'')+(out?' soldout':'')+(noP?' notavail':'')+'" data-k="products" data-id="'+esc(p.id)+'">'
+   +(noP?'<span class="dbadge na">'+t('Not available','غير متاح')+'</span>':(on?'<span class="dbadge">-'+discPct(p)+'%</span>':''))+favBtn(p.id)
+   +(p.img?'<div class="pimg'+(isPortrait(p)&&pcardMat(p)?' pthas':'')+'" data-zoom="'+esc(p.img)+'" data-name="'+esc(L(p.name))+'" role="button" tabindex="0" aria-label="'+t('View the image','شوف الصورة')+'">'+(isPortrait(p)&&pcardMat(p)?pcardShot(p,V.w,i,V.b):'')+'<img src="'+esc(thumb(p.img,V.w))+'" alt="'+esc(L(p.name))+'" loading="'+(i<V.b?'eager':'lazy')+'"'+(i<4?' fetchpriority="high"':'')+' decoding="async" onload="imgDone(this)" onerror="imgDone(this)">'+wmHTML(DB.watermark)+'<span class="zhint">⤢</span></div>':'')
+   +(course?'<span class="tag cbadge">'+t('Course','كورس')+'</span> ':'')+(best?'<span class="tag bbadge">'+t('Best seller','الأكثر مبيعاً')+'</span> ':'')+(label?'<span class="tag">'+esc(label)+'</span>':'')
+   +'<h3><a href="'+purl(p)+'">'+esc(L(p.name))+'</a></h3>'+starsHTML(p)
+   +(L(p.spec)?'<p class="spec">'+esc(L(p.spec))+'</p>':'')
+   +(sys?'<p class="lic">'+(p.license==='rent'?'🔄 ':p.license==='both'?'⇄ ':'✔ ')+esc(licTxt(p))+'</p>':'')
+   +(L(p.desc)?'<p class="pd">'+esc(L(p.desc))+'</p>':'')
+   +(course&&(p.episodes||p.hours)?'<p class="cmeta">▶ '+(p.episodes?p.episodes+' '+t(p.episodes==1?'episode':'episodes','حلقة'):'')+(p.episodes&&p.hours?' · ':'')+(p.hours?fm(p.hours)+' '+t('hours','ساعة'):'')+'</p>':'')
+   +(p.items.length?'<ul class="tick">'+p.items.slice(0,5).map(x=>'<li>'+esc(L(x))+'</li>').join('')+'</ul>':'')
+   +'<div class="price">'+(e>0?((on&&rawE>e?'<s>'+fm(rawE)+'</s> ':'')+from+fm(e)+' '+cur()+'<small>'+sfx+'</small>'):'<span class="pfrom">'+t('Price by size','السعر حسب المقاس')+'</span>')+'</div>'
+   +(p.tiers&&p.tiers.length&&!out?'<p class="tiers">📦 '+esc(tierTxt(p))+'</p>':'')
+   /* no countdown on the cards: with a whole section on the same offer it is the same timer 130 times.
+      The date is shown once, on the product page, where the customer is deciding. */
+   +(out?'<p class="stk out">'+t('Out of stock','خلص من المخزون')+'</p>':(low?'<p class="stk">'+t('Only ','فاضل ')+fm(p.stock)+' '+t('left','بس')+'</p>':''))
+   +(isAdmin()&&(p.sku||tracked)?'<p class="adm">'+(p.sku?t('Code','الكود')+': <b dir="ltr">'+esc(p.sku)+'</b> · ':'')+t('Stock','المخزون')+': '+(tracked?fm(p.stock):'∞')+' · '+t('Sold','اتباع')+': '+((p.sold==null||p.sold===''||isNaN(+p.sold))?'—':fm(p.sold))+'</p>':'')
+   +optsHTML
+   +'<div class="buyrow">'+(per&&!out?'<div class="qty"><button type="button" data-d="-1" aria-label="-">−</button><input type="number" inputmode="decimal" value="'+minOf(p)+'" min="'+minOf(p)+'" step="'+stepOf(p)+'"'+(tracked?' max="'+p.stock+'"':'')+' aria-label="'+t('Quantity','الكمية')+'"><span>'+unitTxt(p.unit,2)+'</span><button type="button" data-d="1" aria-label="+">+</button></div>':'')
+   +(sys?'<a class="btn ghost demo" href="'+purl(p)+'">'+t('Full details','كل التفاصيل')+(p.demoUrl?' · ▶ '+t('Demo','تجربة'):'')+'</a>':'')
+   /* a product with nothing to choose (a sticker: one size, no material) goes into the cart right here, without
+     opening its page. Anything that needs a size, a material or a buy/rent choice still opens the product page,
+     because that is where the choice is made and the price changes. */
+  +((!opts&&!sys&&!course&&p.kind!=='storybook'&&!out)?'<button type="button" class="btn" data-add="'+esc(p.id)+'">'+t('Add to cart','ضيف للسلة')+'</button>'
+    :(p.kind==='storybook'&&!out)?'<a class="btn" href="'+purl(p)+'">'+t('Add to cart','ضيف للسلة')+'</a>'
+     :(opts&&V.compact&&!out)?'<a class="btn" href="'+purl(p)+'">'+t('Choose','اختار')+'</a>'
+     :'<a class="btn" href="'+purl(p)+'">'+(out?t('Out of stock','خلص'):course?t('Enroll','اشترك'):sys?(p.license==='rent'?t('Rent it','استأجر'):p.license==='both'?t('Choose','اختار'):t('Buy it','اشتري')):t('Add to cart','ضيف للسلة'))+'</a>')
+   +'</div>'+'</article>';
+}
+let REST=[],BEST=new Set();
+function draw(keep){
+  const all=DB.products.map(x=>withCat(pdef(x))).filter(p=>isAdmin()||!catHidden(catOf(p.cat),'shop')),idx=new Map(all.map((p,i)=>[p.id,i])),shown=new Set(all.map(p=>p.cat));
+  /* an old product can still sit on a section of the portfolio list: it keeps it, so that section stays here
+     as a tab and the product stays in its place instead of disappearing from the shop */
+  const ownCats=cats('shop'),ownIds=new Set(ownCats.map(c=>c.id));
+  const keepCats=[...shown].filter(id=>id&&!ownIds.has(id)).map(id=>catById('work',id)).filter(Boolean);
+  BEST=new Set([...all].filter(p=>p.sold>0).sort((a,b)=>b.sold-a.sold).slice(0,3).map(p=>p.id));
+  const list=ownCats.concat(keepCats).filter(c=>(isAdmin()||!catHidden(c,'shop'))&&(isAdmin()||shown.has(c.id)||(c.custom&&c.custom.on)));
+  /* no "All" chip any more: the shop opens on the first real section, and an old ?cat=all
+     (or any stale value) falls back to it instead of showing an empty grid */
+  const hadCat=QS.get('cat');
+  if(sc!=='fav'&&!list.some(c=>c.id===sc))sc=list.length?list[0].id:'';
+  /* a hidden section's page is not a page any more: the visitor lands on the first real section */
+  if(!isAdmin()&&(catHidden(catOf(sc),'shop')||catHidden(catById('work',sc),'work')))sc=list.length?list[0].id:'';
+  if(!urled&&sc&&hadCat&&hadCat!==sc&&window.history&&history.replaceState){urled=1;try{const u=new URL(location.href);u.searchParams.set('cat',sc);history.replaceState(null,'',u)}catch(e){}}
+  const cat=!sc||sc==='fav'?null:(catOf(sc)||catById('work',sc)),subs=cat?(cat.subs||[]).filter(s=>isAdmin()||all.some(p=>p.cat===sc&&p.sub===s.id)):[];
+  if(ss!=='all'&&!subs.some(s=>s.id===ss))ss='all';
+  const favTab=FAV.length||sc==='fav'?[['fav','♥ '+t('Favorites','المفضلة')+' ('+FAV.filter(id=>idx.has(id)).length+')']]:[];
+  $('stabs').innerHTML=list.length>1||favTab.length?list.map(c=>[c.id,L(c.name)+(catDisc(c.id)?' 🔥':'')]).concat(favTab).map(c=>'<button data-s="'+esc(c[0])+'" aria-pressed="'+(c[0]==sc)+'">'+esc(c[1])+'</button>').join(''):'';
+  $('subtabs').innerHTML=subs.length?[['all',t('All','الكل')]].concat(subs.map(s=>[s.id,L(s.name)])).map(c=>'<button data-sub="'+esc(c[0])+'" aria-pressed="'+(c[0]==ss)+'">'+esc(c[1])+'</button>').join(''):'';
+  $('sorter').innerHTML=SORTS.map(s=>'<option value="'+s[0]+'"'+(s[0]==so?' selected':'')+'>'+t(s[1],s[2])+'</option>').join('');
+  $('viewsw').innerHTML='<span>'+t('View','العرض')+'</span>'+Object.keys(VICON).map(k=>'<button type="button" data-v="'+k+'" aria-pressed="'+(k===vw)+'" title="'+t(VICON[k][0],VICON[k][1])+'">'+(VICON[k][2]?'<svg viewBox="0 0 24 24"><path d="'+VICON[k][2]+'"/></svg>':esc(t(VICON[k][0],VICON[k][1])))+'</button>').join('');
+  const cu=cat&&cat.custom&&cat.custom.on?cat.custom:null;
+  $('custom').innerHTML=cu?'<div class="custcta"><div><b>✦ '+esc(L(cu.title)||t('Order your own','اطلب الخاص بيك'))+'</b>'+(L(cu.note)?'<p>'+esc(L(cu.note))+'</p>':'')+'</div><button class="btn" type="button" data-req="'+esc(cat.id)+'">'+t('Request it','اطلب دلوقتي')+'</button></div>':'';
+  const K={best:(a,b)=>b.sold-a.sold||idx.get(a.id)-idx.get(b.id),low:(a,b)=>effPrice(a)-effPrice(b)||idx.get(a.id)-idx.get(b.id),high:(a,b)=>effPrice(b)-effPrice(a)||idx.get(a.id)-idx.get(b.id),new:(a,b)=>String(b.added).localeCompare(String(a.added))||idx.get(b.id)-idx.get(a.id)};
+  /* search: every word has to be found in the name (Arabic or English), code, label, section or description */
+  /* Arabic is searched the way people type it: the hamza, the taa marbuta and the little marks are ignored,
+     so a search written without them still finds the name or the section */
+  const norm=s=>String(s==null?'':s).toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,'')
+    .replace(/[\u0622\u0623\u0625\u0671]/g,'\u0627').replace(/\u0649/g,'\u064A').replace(/\u0629/g,'\u0647')
+    .replace(/\u0640/g,'');
+  const words=norm(SQ).trim().split(/\s+/).filter(Boolean),hay=p=>norm([p.name.en,p.name.ar,p.sku,p.tag.en,p.tag.ar,p.desc.en,p.desc.ar,p.spec.en,p.spec.ar,catName('shop',p.cat),subName(p.cat,p.sub)].join(' '));
+  const base=all.filter(p=>(!sc||(sc==='fav'?isFav(p.id):p.cat===sc))&&(ss==='all'||p.sub===ss)&&(!words.length||words.every(w=>hay(p).includes(w))));let deals=[];
+  if(so==='featured'){deals=!sc&&!words.length?all.filter(p=>discOn(p)):[];REST=deals.length?all.filter(p=>!discOn(p)):[...base].sort((a,b)=>discOn(b)-discOn(a))}
+  else REST=[...base].sort(K[so]);
+  const V=viewNow();if(!keep||!N)N=V.b;
+  $('deals').innerHTML=deals.length?'<div class="dealsband"><h2>'+t('Hot deals','عروض ساخنة')+'</h2><div class="'+gridCls(V)+'">'+deals.map((p,i)=>card(p,BEST.has(p.id),V,i)).join('')+'</div></div>':'';
+  $('shop').className=gridCls(V);
+  $('sq').placeholder=t('Search products, codes...','دوّر على منتج أو كود...');if($('sq').value!==SQ&&document.activeElement!==$('sq'))$('sq').value=SQ;
+  $('shop').innerHTML=REST.slice(0,N).map((p,i)=>card(p,BEST.has(p.id),V,i)).join('')||(deals.length||cu?'':'<p style="opacity:.8">'+(words.length?t('No products match your search.','مفيش منتجات مطابقة للبحث.'):sc==='fav'?t('Tap ♥ on any product to keep it here.','دوس ♥ على أي منتج عشان يتحفظ هنا.'):t('Nothing here yet.','لسه مفيش حاجة هنا.'))+'</p>');
+  moreUI();
+  clearInterval(timer);if(document.querySelector('.cd'))timer=setInterval(tick,1000);
+}
+/* endless list: the next products load by themselves while you scroll down, no "show more" button */
+function moreUI(){$('more').innerHTML=N<REST.length?'<span class="spin" aria-label="Loading"></span>':(REST.length>12?'<span class="endnote">'+t('You saw everything here ✓','شفت كل حاجة هنا ✓')+'</span>':'');mio.unobserve($('more'));mio.observe($('more'))}
+function loadMore(){
+  if(N>=REST.length)return;const V=viewNow(),from=N;N=Math.min(REST.length,N+V.b);
+  $('shop').insertAdjacentHTML('beforeend',REST.slice(from,N).map((p,i)=>card(p,BEST.has(p.id),V,from+i)).join(''));moreUI();
+}
+const mio=new IntersectionObserver(es=>{if(es[0].isIntersecting&&DB)loadMore()},{rootMargin:'700px'});
+function tick(){
+  let over=false;document.querySelectorAll('.cd').forEach(c=>{const ms=Date.parse(c.dataset.end)-Date.now();if(ms<=0)over=true;else c.querySelector('b').innerHTML=leftTxt(ms)});
+  if(over)draw(true);
+}
+onContent(()=>draw(true));document.addEventListener('auth',()=>{if(DB)draw(true)});
+$('sorter').onchange=e=>{so=e.target.value;draw()};
+let sqT;$('sq').addEventListener('input',e=>{clearTimeout(sqT);sqT=setTimeout(()=>{SQ=e.target.value;if(DB)draw()},220)});
+document.addEventListener('favchange',()=>{if(!DB)return;const b=document.querySelector('#stabs [data-s=fav]');if(sc==='fav'||!b)draw(true);else b.textContent='♥ '+t('Favorites','المفضلة')+' ('+FAV.length+')'});
+let rw=innerWidth;addEventListener('resize',()=>{if(DB&&Math.abs(innerWidth-rw)>60){rw=innerWidth;draw(true)}});
+document.addEventListener('click',e=>{
+  const s=e.target.closest('[data-s]');if(s){sc=s.dataset.s;ss='all';draw();return}
+  const sb=e.target.closest('[data-sub]');if(sb){ss=sb.dataset.sub;draw();return}
+  const v=e.target.closest('[data-v]');if(v){vw=v.dataset.v;try{localStorage.setItem('shopview2',vw)}catch(x){}draw();return}
+  const rq=e.target.closest('[data-req]');if(rq){openRequest(rq.dataset.req);return}
+  const q=e.target.closest('.qty button');
+  if(q){const i=q.parentNode.querySelector('input'),st=+i.step||1,mn=+i.min||0,mx=i.max?+i.max:1e9;i.value=Math.min(mx,Math.max(mn,Math.round((+i.value+ +q.dataset.d*st)*100)/100));return}
+  const b=e.target.closest('[data-add]');
+  if(b&&!b.disabled&&!(b.closest('.card')||{classList:{contains:()=>false}}).classList.contains('notavail')){const c=b.closest('.card'),i=c.querySelector('.qty input'),so_=c.querySelector('[data-opt=s]'),lo=c.querySelector('[data-opt=l]'),mo=c.querySelector('[data-opt=m]');addToCart(b.dataset.add,i?+i.value:1,{s:so_?so_.value:'',l:lo?lo.value:'',m:mo?mo.value:''})}
+});
+</script></body></html>

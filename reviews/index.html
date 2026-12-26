@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><base href="/-/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reviews | Hook</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css?v=117">
+<link rel="stylesheet" href="admin-extra.css?v=117"><link rel="canonical" href="https://hook-agency-eg.github.io/-/reviews/"></head><body>
+<main>
+<section class="phero"><div class="wrap"><span class="script" data-ar="الإدارة">Admin</span><h1 data-ar="الآراء">Reviews</h1></div></section>
+<section style="padding-top:20px"><div class="wrap" id="dash"><p>…</p></div></section>
+</main><script src="config.js?v=117"></script><script src="seed.js?v=117"></script><script src="app.js?v=117"></script><script src="admin-ui.js?v=117"></script>
+<script>
+/* every review in one place: newest first, split into what still waits for him and what he approved,
+   with a tick box on each row and on the whole list so he can approve or remove several at once.
+   once a review is approved it stays approved: there is no way back to waiting. */
+let RV=[],TAB='pending',SEL={},RVLOGIN=true,RTYPE='all';
+async function loadReviews(){
+  const r=await api('/api/admin/reviews','GET',{type:RTYPE});
+  RV=(r.ok&&r.j&&r.j.items)||[];
+  if(r.ok&&r.j&&typeof r.j.login==='boolean')RVLOGIN=r.j.login;
+  SEL={};
+  const sw=document.getElementById('rvlogin');
+  if(sw)sw.checked=RVLOGIN;
+  draw();
+}
+function stars(n){return '★★★★★'.slice(0,n)+'☆☆☆☆☆'.slice(0,5-n)}
+function draw(){
+  const typ=x=>x.type||(x.pid?'product':'site');
+  const keep=x=>RTYPE==='all'||typ(x)===RTYPE;
+  const tab=x=>TAB==='pending'?x.status!=='approved':x.status==='approved';
+  const list=RV.filter(x=>tab(x)&&keep(x));
+  const cnt=k=>RV.filter(x=>(k==='pending'?x.status!=='approved':x.status==='approved')&&keep(x)).length;
+  const allSel=list.length&&list.every(x=>SEL[x.id]);
+  const nSel=Object.keys(SEL).length;
+  const box=document.getElementById('rvbody');
+  box.innerHTML='<div class="rvtabs">'
+    +'<button class="btn '+(TAB==='pending'?'':'ghost')+'" data-tab="pending">'+t('Waiting for review','مستني المراجعة')+' <b>'+cnt('pending')+'</b></button>'
+    +'<button class="btn '+(TAB==='approved'?'':'ghost')+'" data-tab="approved">'+t('Reviewed','تم المراجعة')+' <b>'+cnt('approved')+'</b></button>'
+    +'<span class="rvsp"></span>'
+    +'<button class="btn ghost" id="rvall" '+(list.length?'':'disabled')+'>'+t('Select all','تحديد الكل')+'</button>'
+    +(TAB==='pending'?'<button class="btn" id="rvapp" '+(nSel?'':'disabled')+'>'+t('Approve selected','اعتمد المحدد')+' <b>'+(nSel||'')+'</b></button>':'')
+    +'<button class="btn ghost" id="rvdel" '+(nSel?'':'disabled')+'>'+t('Delete selected','امسح المحدد')+' <b>'+(nSel||'')+'</b></button>'
+  +'</div>'
+  +(list.length?'<div class="rvlist">'+list.map(x=>'<div class="rvrow'+(SEL[x.id]?' on':'')+'" data-id="'+esc(x.id)+'">'
+      +'<label class="rvchk"><input type="checkbox" data-pick="'+esc(x.id)+'"'+(SEL[x.id]?' checked':'')+'></label>'
+      +'<div class="rvmain">'
+        +'<div class="rvtop"><b>'+esc(x.name||'—')+'</b> <span class="rvstars">'+stars(x.stars)+'</span>'
+          +(x.verified?' <span class="vb">✓ '+t('bought it','اشترى المنتج')+'</span>':'')
+          +'<span class="rvdate">'+esc(String(x.at||'').slice(0,10))+'</span></div>'
+        +(x.text?'<p class="rvtext">'+esc(x.text)+'</p>':'')
+        +(typ(x)==='site'
+          ?'<div class="rvmeta"><span class="rvsitetag">'+t('About Hook','عن هوك')+'</span> '+t('· not on any product','· مش على منتج')+'</div>'
+          :'<div class="rvmeta">'+t('Product: ','المنتج: ')+'<b>'+esc(x.pname?L(x.pname):(x.pid||'—'))+'</b>'
+            +(x.pid?' · <a href="/-/product/?id='+encodeURIComponent(x.pid)+'" target="_blank" rel="noopener">'+t('open','افتح')+'</a>':'')+'</div>')
+      +'</div>'
+      +'<div class="rvacts">'
+        +(x.status==='approved'
+          ?'<span class="rvdone">✓ '+t('Approved','معتمد')+'</span>'
+          :'<button class="btn sm" data-app="'+esc(x.id)+'">'+t('Approve','اعتمده')+'</button>')
+        +'<button class="btn ghost sm" data-del="'+esc(x.id)+'">'+t('Delete','امسح')+'</button>'
+      +'</div></div>').join('')+'</div>'
+    :'<div class="card"><p class="hint">'+(TAB==='pending'?t('Nothing waiting. Every review is reviewed.','مفيش حاجة مستنية. كل الآراء اتراجعت.'):t('No approved reviews yet.','لسه مفيش آراء معتمدة.'))+'</p></div>');
+  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{TAB=b.dataset.tab;SEL={};draw()});
+  const all=document.getElementById('rvall');
+  if(all)all.onclick=()=>{if(allSel)list.forEach(x=>delete SEL[x.id]);else list.forEach(x=>SEL[x.id]=1);draw()};
+  const app=document.getElementById('rvapp');
+  if(app)app.onclick=()=>approveMany(Object.keys(SEL));
+  const del=document.getElementById('rvdel');
+  if(del)del.onclick=()=>bulkDelete(Object.keys(SEL));
+  document.querySelectorAll('[data-pick]').forEach(c=>c.onchange=()=>{if(c.checked)SEL[c.dataset.pick]=1;else delete SEL[c.dataset.pick];draw()});
+  document.querySelectorAll('[data-app]').forEach(b=>b.onclick=()=>approveMany([b.dataset.app]));
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>bulkDelete([b.dataset.del]));
+}
+async function approveMany(ids){
+  if(!ids.length)return;
+  if(ids.length>1&&!confirm(t('Approve '+ids.length+' reviews?','تعتمد '+ids.length+' رأي؟')))return;
+  let bad=0;
+  for(const id of ids){
+    const r=await api('/api/admin/reviews/'+id,'PATCH',{status:'approved'});
+    if(r.ok){const x=RV.find(v=>v.id===id);if(x)x.status='approved'}else bad++;
+    delete SEL[id];
+  }
+  draw();
+  if(bad)alert(errT('Could not approve '+bad));
+}
+async function bulkDelete(ids){
+  if(!ids.length)return;
+  if(!confirm(t('Delete '+ids.length+' review(s)?','تمسح '+ids.length+' رأي؟')))return;
+  for(const id of ids){
+    const r=await api('/api/admin/reviews/'+id,'DELETE',{});
+    if(r.ok)RV=RV.filter(v=>v.id!==id);
+  }
+  ids.forEach(id=>delete SEL[id]);
+  draw();
+}
+async function saveLogin(on){
+  const r=await api('/api/admin/reviews/settings','PUT',{login:on});
+  const m=document.getElementById('rvlm');
+  if(r.ok){RVLOGIN=on;if(m){m.className='msg ok';m.textContent=on?t('Saved: reviews need an account.','اتحفظ: التقييم لازم تسجيل دخول.'):t('Saved: anyone can write a review.','اتحفظ: أي حد يقدر يكتب تقييم.')}}
+  else {if(m){m.className='msg err';m.textContent=errT((r.j||{}).error||'Error')}document.getElementById('rvlogin').checked=!on}
+}
+adminPage('reviews.manage',body=>{
+  body.innerHTML='<div class="card"><div class="oh"><h3 style="margin:0">'+t('Customer reviews','آراء العملاء')+'</h3>'
+   +'<div class="btns" style="margin-inline-start:auto"><select class="rvtype" id="rvtype" aria-label="'+t('Review type','نوع الرأي')+'">'
+     +'<option value="all">'+t('All reviews','كل الآراء')+'</option>'
+     +'<option value="product">'+t('Product reviews','آراء المنتجات')+'</option>'
+     +'<option value="site">'+t('About Hook','آراء عن هوك')+'</option>'
+   +'</select><button class="btn ghost" id="rvreload">'+t('Refresh','حدّث')+'</button></div></div>'
+   +'<p class="hint" style="margin:8px 0 14px">'+t('Newest first. What you approve shows on the home page wall; what is waiting does not. Once approved a review stays approved.','الأحدث الأول. اللي تعتمده بيظهر في قسم الآراء على الرئيسية، واللي مستني لأ. والرأي بعد ما تعتمده ميتشالش من «تم المراجعة» تاني.')+'</p>'
+   +'<div class="sw"><span><b>'+t('Writing a review needs an account','التقييم لازم تسجيل دخول')+'</b><br><small>'+t('On: only signed-in customers can write a review. Off: anyone can write one with just their name.','مفتوح: العميل لازم يكون مسجّل دخول عشان يكتب تقييم. مقفول: أي حد يقدر يكتب تقييم باسمه بس.')+'</small></span>'
+     +'<input class="tg" type="checkbox" id="rvlogin" aria-label="'+t('Writing a review needs an account','التقييم لازم تسجيل دخول')+'"></div>'
+   +'<p class="msg" id="rvlm"></p>'
+   +'<div id="rvbody" style="margin-top:14px"><p class="spin"></p></div></div>';
+  document.getElementById('rvreload').onclick=loadReviews;
+  const ty=document.getElementById('rvtype'); if(ty){ty.value=RTYPE;ty.onchange=e=>{RTYPE=e.target.value;SEL={};loadReviews()}}
+  document.getElementById('rvlogin').onchange=e=>saveLogin(e.target.checked);
+  loadReviews();
+},false);
+</script></body></html>

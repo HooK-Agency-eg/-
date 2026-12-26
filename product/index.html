@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><base href="/-/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Product | Hook</title>
+<link rel="stylesheet" href="style.css?v=117"><link rel="canonical" href="https://hook-agency-eg.github.io/-/product/"></head><body>
+<main>
+<section style="padding-top:30px"><div class="wrap" id="pd"></div></section>
+<section style="padding-top:0"><div class="wrap" id="more"></div></section>
+</main><script src="config.js?v=117"></script><script src="seed.js?v=117"></script><script src="app.js?v=117"></script><script src="storybook.js"></script>
+<script>
+/* one product with all its details: options, quantity offers, demo (systems), laptop preview (stickers), reviews and similar products */
+const PID=new URLSearchParams(location.search).get('id')||'';
+/* the material the page opens on: leather, because it is the cheapest, set here as a value of its own and not as
+   "the first one in the list", so the order of the materials in the data never changes what the customer sees */
+const MAT_DEF='m3';
+let SZ='',LC='buy',MAT=MAT_DEF,REVS=null,MYST=5;
+const lines=a=>(a||[]).map(x=>L(x)).filter(Boolean);
+/* more than one photo: the big one plus a strip of the rest, tap one to show it */
+/* the cover is always the big photo; the extra photos only fill the strip under it */
+const galOf=p=>{const a=[],c=(p&&p.img)||'';if(c)a.push(c);((p&&p.imgs)||[]).forEach(u=>{if(u&&a.indexOf(u)<0)a.push(u)});return a};
+function galHTML(p){
+  /* the photo of the material he picked comes first; a material with no photo of its own falls back to the
+     product's own photo, so the gallery never goes empty */
+  const mp=(isPortrait(p)&&pmatOf(p)&&pmatOf(p).photo)||'';
+  const imgs=mp?[mp].concat(galOf(p).filter(u=>u!==mp)):galOf(p);if(!imgs.length)return '';
+  const main=imgs[0];
+  return '<div class="gal"><div class="pimg" id="gmain" data-zoom="'+esc(main)+'" data-name="'+esc(L(p.name))+'" role="button" tabindex="0"><img id="gimg" src="'+esc(thumb(main,1000))+'" alt="'+esc(L(p.name))+'" fetchpriority="high" decoding="async" onload="imgDone(this)" onerror="imgDone(this)">'+wmHTML(DB.watermark)+'<span class="zhint">⤢</span></div>'
+   +(imgs.length>1?'<div class="galthumbs" role="group" aria-label="'+t('Photos','الصور')+'">'+imgs.map((u,i)=>'<button type="button" data-gal="'+i+'"'+(i===0?' class="on"':'')+' aria-label="'+t('Photo','صورة')+' '+(i+1)+'"><img src="'+esc(thumb(u,200))+'" alt="" loading="lazy"></button>').join('')+'</div>':'')
+   +'</div>';
+}
+/* the end of this product's own offer, in days and hours; it is refreshed while the page is open */
+function leftTxt(ms){if(ms<=0)return t('over','خلص');const m=Math.floor(ms/60000),d=Math.floor(m/1440),h=Math.floor((m%1440)/60),mi=m%60;
+  return d?d+' '+t('days','يوم')+' '+h+' '+t('hours','ساعة'):h?h+' '+t('hours','ساعة')+' '+mi+' '+t('minutes','دقيقة'):mi+' '+t('minutes','دقيقة')}
+function cdHTML(p){return '<p class="cd" data-end="'+esc(p.discEnds)+'"><span>'+t('Offer ends in','العرض بينتهي بعد')+'</span> <b>'+leftTxt(Date.parse(p.discEnds)-Date.now())+'</b></p>'}
+setInterval(()=>{document.querySelectorAll('.cd').forEach(c=>{const b=c.querySelector('b');if(b)b.textContent=leftTxt(Date.parse(c.dataset.end)-Date.now())})},60000);
+function copyBtn(v){return '<button type="button" class="btn ghost sm" data-copy="'+esc(v)+'">'+t('Copy','نسخ')+'</button>'}
+const purl=p=>'/-/product/?id='+encodeURIComponent(p.id);
+function siteLink(){const b=window.HOOK_SITE_URL||(IN_APP?'':location.href.replace(/[^\/]*$/,''));return b?b.replace(/\/?$/,'/')+purl({id:PID}):''}
+function laptopHTML(p){
+  /* his own laptop photo, with the sticker image he uploaded for this product on it: the slot is fixed,
+     the size is fixed, and there is nothing to drag. No sticker uploaded means no block at all.
+     His watermark sits over the laptop and under the sticker, drawn by the page in both watermark modes:
+     it is never baked into the sticker file he uploads. */
+  return '<div class="card pdsec lapwrap"><h3>💻 '+t('See it on a laptop','شوفه على اللابتوب')+'</h3>'
+   +'<div class="lapmock" id="lap" data-lap role="button" tabindex="0" data-name="'+esc(L(p.name))+'" aria-label="'+t('Open it bigger','كبّرها')+'">'
+   +'<img class="lmbase" src="img/laptop-mockup.jpg" alt="" loading="lazy" decoding="async">'
+   +wmHTML(DB.watermark,1)
+   +'<img class="lmart" id="lmart" src="'+esc(thumb(p.stick,800))+'" alt="'+esc(L(p.name))+'" loading="lazy" decoding="async" data-keep>'
+   +'<span class="zhint">⤢</span></div></div>';
+}
+/* a transparent sticker PNG goes on as it is, in full colour. Only an image whose corners are all
+   opaque (a square photo or a white-backed sticker) is blended into the metal, so it does not read as
+   a pasted rectangle. If the corners cannot be read for any reason, nothing is blended. */
+function lmBlend(){
+  const art=$('lmart');if(!art)return;
+  art.classList.remove('blend');
+  const probe=new Image();probe.crossOrigin='anonymous';
+  let done=false;
+  const plain=()=>{if(!done){done=true;art.classList.remove('blend')}};
+  probe.onerror=plain;
+  probe.onload=()=>{
+    if(done)return;
+    try{
+      const n=24,c=document.createElement('canvas');c.width=c.height=n;
+      const x=c.getContext('2d');x.drawImage(probe,0,0,n,n);
+      const d=x.getImageData(0,0,n,n).data;
+      const clear=[[0,0],[n-1,0],[0,n-1],[n-1,n-1]].some(function(pt){return d[((pt[1]*n)+pt[0])*4+3]<250});
+      done=true;art.classList.toggle('blend',!clear);
+    }catch(e){plain()}
+  };
+  probe.src=art.currentSrc||art.src;
+}
+/* a wall portrait: his photo drawn inside the print area of the material's mockup, which is the same mockup for
+   every portrait product. The spot comes from the panel, and the wooden and glass mockups ship with the site, so
+   the customer sees his picture on the wall with nothing to set up. The picture fills the frame exactly: cover,
+   never a black edge and never a squashed face. On glass a soft reflection sits over the picture, and the scene
+   grows a little with the size, so 40 x 60 reads bigger on the wall than 20 x 30. */
+const pmatOf=p=>{const a=matsOf(p);return a.filter(m=>m.id===MAT)[0]||a[0]||null};
+let CUST='';      /* the picture he uploaded to try it in the frame: it stays on his own device */
+function ptBlock(p){
+  const m=pmatOf(p),mk=matMock(m);if(!m||!mk.img)return '';
+  const a=ptBox(m),k=ptScale(SZ),art=CUST||p.img,flat=!!mk.flat;
+  const box='left:'+a[0]+'%;top:'+a[1]+'%;width:'+a[2]+'%;height:'+a[3]+'%';
+  const img='<img class="ptart" id="ptart" src="'+esc(thumb(art,900))+'" alt="'+esc(L(p.name))+'" loading="lazy" decoding="async" data-keep';
+  /* a framed print: the picture fills the print area of the frame. On the wooden one it is inset by the frame's own
+     width, so the black frame line shows around it exactly as it does on the glass one. A printed sheet on leather
+     keeps the surface still and grows in place with the size. */
+  const inner=flat
+    ?'<span class="ptsheet" style="'+box+';transform:scale('+k+') rotate(-1.6deg)">'+img+' style="left:0;top:0;width:100%;height:100%;object-fit:cover">'
+      +'<span class="ptleather" aria-hidden="true"></span>'
+      /* the bottom-right corner is folded in, so it reads as a real leather sheet lying on the wood: the corner is
+         cut away (the wood shows through), and the flap lies folded over the print with a soft light on its edge */
+      +'<span class="ptcurl" aria-hidden="true"><i></i></span></span>'
+    :'<img class="ptart" id="ptart" src="'+esc(thumb(art,900))+'" alt="'+esc(L(p.name))+'" loading="lazy" decoding="async" data-keep style="'+box+'">';
+  return '<div class="card pdsec ptwrap"><h3>\u{1F5BC} '+t('See it on the wall','شوفه على الحيطة')+'</h3>'
+   +'<div class="ptmock'+(mk.glass?' glass':'')+'"><div class="ptzoom" style="transform:scale('+(flat?1:k)+')">'
+   +'<img class="ptbase" src="'+esc(thumb(mk.img,1200))+'" alt="" loading="lazy" decoding="async">'
+   +inner
+   +(mk.glass?'<span class="ptglass" aria-hidden="true" style="'+box+'"></span>':'')
+   +'</div>'+wmHTML(DB.watermark,1)+'</div>'
+   +'<p class="hint" style="margin-top:8px">'+t('This is your picture on ','دي صورتك على ')+esc(matName(m))+(SZ?' · '+esc(SZ):'')+t('.','.')+'</p>'
+   +'<div class="ptuprow"><label class="btn ghost sm ptup"><input type="file" id="ptfile" accept="image/jpeg,image/png,image/webp" hidden>\u{1F4F7} '+t('Try your own photo','جرّب صورتك')+'</label>'
+   +(CUST?'<button type="button" class="btn ghost sm" id="ptclr">'+t('Back to the product photo','رجّع صورة المنتج')+'</button>':'')
+   +'<span class="hint">'+t('A preview on your device only. Nothing is uploaded.','معاينة على جهازك بس، مش بتترفع.')+'</span></div></div>';
+}
+/* his own photo, tried in the frame: read on the device, never uploaded, and it stays when he changes the
+   material or the size until he clears it */
+function ptBind(){
+  const f=$('ptfile');
+  if(f)f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return;
+    if(!/^image\//.test(file.type||''))return;
+    const r=new FileReader();r.onload=()=>{CUST=String(r.result||'');draw()};r.readAsDataURL(file)};
+  const c=$('ptclr');if(c)c.onclick=()=>{CUST='';draw()};
+}
+function matChips(p){
+  const a=matsOf(p);if(!a.length)return '';
+  const cur0=(pmatOf(p)||{}).id;
+  return '<label class="ptmlabel"><span>'+t('Material','الخامة')+'</span></label><div class="ptmats" role="radiogroup" aria-label="'+t('Material','الخامة')+'">'
+   +a.map(m=>{const okm=matOk(p,SZ,m.id),cell=pmOf(p,SZ,m.id);
+     return '<button type="button" class="ptmat'+(m.id===cur0?' on':'')+(okm?'':' off')+'" data-mat="'+esc(m.id)+'" role="radio" aria-checked="'+(m.id===cur0)+'"'+(okm?'':' disabled aria-disabled="true" title="'+t('Not available in this size','مش متاح في المقاس ده')+'"')+'>'
+     +(m.img?'<img src="'+esc(thumb(m.img,320))+'" alt="" loading="lazy" decoding="async">':'')
+     +'<span>'+esc(matName(m))+(okm&&cell!==null?' <b>'+fm(cell)+' '+cur()+'</b>':(okm?'':' <b>'+t('not in this size','مش في المقاس ده')+'</b>'))+'</span></button>'}).join('')+'</div>';
+}
+/* reviews are open to guests unless the shop owner says writing one needs an account */
+function revOpen(){return !!(DB&&DB.rev&&DB.rev.login===false)}
+function vidKey(){let v='';try{v=localStorage.getItem('hookvid')||''}catch(e){}if(!v){v=Math.random().toString(36).slice(2)+Date.now().toString(36);try{localStorage.setItem('hookvid',v)}catch(e){}}return v}
+function revHTML(p){
+  const me=ME?REVS&&REVS.find(r=>r.mine):null;
+  return '<div class="card pdsec" id="revs"><h3>⭐ '+t('Reviews','آراء العملاء')+'</h3>'+starsHTML(p,1)
+   +((ME||revOpen())?'<form id="revf" style="margin-top:10px">'+(ME?'':'<label style="margin-bottom:8px"><span>'+t('Your name','اسمك')+'</span><input id="revn" maxlength="40" autocomplete="name" required></label>')+'<div class="starpick" role="radiogroup" aria-label="'+t('Your rating','تقييمك')+'">'+[1,2,3,4,5].map(n=>'<button type="button" data-st="'+n+'" class="'+(n<=MYST?'on':'')+'" aria-label="'+n+'">★</button>').join('')+'</div>'
+     +'<textarea id="revt" rows="2" maxlength="1000" placeholder="'+t('Write what you think (optional)','اكتب رأيك (اختياري)')+'"></textarea><button class="btn" style="margin-top:8px">'+t('Send my review','ابعت تقييمي')+'</button><p class="msg" id="revm"></p></form>'
+     :'<p class="hint" style="margin-top:8px"><a href="/-/login/?next='+encodeURIComponent(purl({id:PID}))+'">'+t('Sign in','سجّل دخول')+'</a> '+t('to write a review.','عشان تكتب تقييم.')+'</p>')
+   +'<div class="revs">'+(REVS===null?'<span class="spin"></span>':REVS.length?REVS.map(r=>'<div class="rev"><b>'+esc(r.name)+'</b>'+(r.verified?'<span class="vb">✓ '+t('bought it','اشترى المنتج')+'</span>':'')+' <span class="stars">'+'★'.repeat(r.stars)+'☆'.repeat(5-r.stars)+'</span>'+(r.text?'<p style="margin-top:4px">'+esc(r.text)+'</p>':'')+'<small style="opacity:.7">'+esc(String(r.at).slice(0,10))+'</small>'+(can('products.edit')?' <button type="button" class="btn ghost sm" data-delrev="'+esc(r.id)+'">'+t('Delete','امسح')+'</button>':'')+'</div>').join(''):'<p class="hint">'+t('No reviews yet. Be the first!','لسه مفيش تقييمات. كن أول واحد!')+'</p>')+'</div></div>';
+}
+function relHTML(p){
+  const all=DB.products.map(x=>withCat(pdef(x))).filter(x=>x.id!==p.id&&!allOut(x));
+  const same=all.filter(x=>p.sub&&x.sub===p.sub),cat=all.filter(x=>x.cat===p.cat&&!same.includes(x)),list=same.concat(cat).sort((a,b)=>(b.sub===p.sub)-(a.sub===p.sub)||b.sold-a.sold).slice(0,10);
+  if(!list.length)return '';
+  return '<div class="card pdsec"><h3>'+t('You may also like','ممكن يعجبك كمان')+'</h3><div class="relgrid">'+list.map(x=>'<a href="'+purl(x)+'">'+(x.img?'<img src="'+esc(thumb(x.img,300))+'" alt="" loading="lazy" decoding="async">':'')+'<div>'+esc(L(x.name))+'<b>'+fm(optPrice(x,'',x.kind==='system'&&x.license==='both'?'buy':''))+' '+cur()+'</b></div></a>').join('')+'</div></div>';
+}
+function draw(){
+  const box=$('pd'),p=prod(PID);
+  if(!p||(!isTeam()&&catHidden(catOf(p.cat),'shop'))){box.innerHTML='<div class="card"><p>'+t('This product is not available.','المنتج ده مش متاح.')+'</p><p style="margin-top:12px"><a class="btn" href="/-/shop/">'+t('Back to the shop','ارجع للمتجر')+'</a></p></div>';$('more').innerHTML='';return}
+  document.title=L(p.name)+' | Hook';
+  const sys=p.kind==='system',on=discOn(p),per=isPer(p),story=p.kind==='storybook';
+  if(p.sizes.length&&!p.sizes.some(z=>z.n===SZ&&sizeOk(p,z.n)&&matOk(p,z.n,MAT))){const f=p.sizes.find(z=>{const s=zStock(p,z.n);return (s===null||s>0)&&sizeOk(p,z.n)});SZ=(f||p.sizes[0]).n}
+  if(sys&&p.license!=='both')LC=p.license;
+  if(isPortrait(p)){const a0=matsOf(p);
+    /* nothing chosen yet, or the chosen one is not sold in this size: leather first, then the first one that is sold */
+    if(!a0.some(m=>m.id===MAT&&matOk(p,SZ,m.id)))MAT=(a0.some(m=>m.id===MAT_DEF&&matOk(p,SZ,m.id))?MAT_DEF:((a0.filter(m=>matOk(p,SZ,m.id))[0]||a0[0]||{}).id||''))}
+  const left=zStock(p,SZ),noPrice=pSoldOut(p)||!sizeSellable(p,SZ),out=(left!==null&&left<=0)||noPrice;
+  const MT=isPortrait(p)?(pmatOf(p)||{}).id:'',price=optPrice(p,SZ,LC,MT),base=baseOf(p,SZ,LC,MT),lic=licFor(p,LC),cat=catOf(p.cat),sub=subName(p.cat,p.sub);
+  const feats=lines(p.items),bens=lines(p.benefits),specs=lines(p.specs),long=L(p.long);
+  /* the answers the editor asked for this kind of product (size, material, pages...) */
+  const qaRows=(p.qa||[]).map(x=>x&&x.q&&x.v?[L(x.q),L(x.v)]:null).filter(x=>x&&x[0]&&x[1]);
+  box.innerHTML='<p style="margin-bottom:14px"><a href="/-/shop/">'+t('Shop','المتجر')+'</a>'+(cat?' › <a href="/-/shop/?cat='+encodeURIComponent(cat.id)+'">'+esc(L(cat.name))+'</a>':'')+(sub?' › <a href="/-/shop/?cat='+encodeURIComponent(cat.id)+'&sub='+encodeURIComponent(p.sub)+'">'+esc(sub)+'</a>':'')+'</p>'
+   +'<div class="pdp"><div>'+galHTML(p)+'</div>'
+   +'<div class="card" data-k="products" data-id="'+esc(p.id)+'">'
+     +(L(p.tag)?'<span class="tag">'+esc(L(p.tag))+'</span>':'')
+     +'<h1 style="font-size:clamp(1.8rem,4vw,2.6rem);color:var(--cfg)">'+esc(L(p.name))+'</h1>'
+     +'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0">'+starsHTML(p)+favBtn(p.id)+'<button type="button" class="btn ghost sm sharebtn" id="share">↗ '+t('Share','شارك')+'</button></div>'
+     +(L(p.spec)?'<p class="spec">'+esc(L(p.spec))+'</p>':'')
+     +(L(p.desc)?'<p style="margin-top:10px">'+esc(L(p.desc))+'</p>':'')
+     +(sys&&p.license==='both'?'<div class="licpick" role="radiogroup"><label><input type="radio" name="lic" value="buy"'+(LC==='buy'?' checked':'')+'> '+t('Buy once','شراء مرة واحدة')+' · '+fm(optPrice(p,SZ,'buy'))+' '+cur()+'</label><label><input type="radio" name="lic" value="rent"'+(LC==='rent'?' checked':'')+'> '+t('Rent','إيجار')+' · '+fm(optPrice(p,SZ,'rent'))+' '+cur()+' / '+perTxt(p)+'</label></div>':(sys?'<p class="lic">'+esc(licTxt(p))+'</p>':''))
+     +(p.sizes.length?'<label style="margin-top:8px"><span>'+t('Size','المقاس')+'</span><select id="szsel">'+p.sizes.map(z=>{const s=zStock(p,z.n),zo=s!==null&&s<=0,okz=sizeOk(p,z.n),okm=matOk(p,z.n,MT),cell=pmOf(p,z.n,MT),pv=cell!==null?cell:(+z.p>0?optPrice(p,z.n,LC,MT):0);return '<option value="'+esc(z.n)+'"'+(z.n===SZ?' selected':'')+(zo||!okm||!okz?' disabled':'')+'>'+esc(z.n)+(pv>0?' - '+fm(pv)+' '+cur():'')+(zo?' ('+t('sold out','خلص')+')':(!okz?t(' (not available)',' (مش متاح)'):(!okm?' ('+t('not in this material','مش متاح بالخامة دي')+')':'')))+'</option>'}).join('')+'</select></label>':'')
+     +matChips(p)
+     +(noPrice?'':'<div class="price" style="margin:12px 0">'+(on?'<s>'+fm(base)+'</s> ':'')+fm(price)+' '+cur()+'<small style="font-size:.9rem;font-weight:600"> '+(sys?(lic==='rent'?'/ '+perTxt(p):t('one-time','مرة واحدة')):per?'/ '+unitTxt(p.unit,1):esc(L(p.per)))+'</small>'+(on?' <span class="dbadge" style="position:static">-'+discPct(p)+'%</span>':'')+'</div>')
+     +(p.tiers&&p.tiers.length?'<p class="tiers">📦 '+t('Buy more, pay less: ','كل ما تاخد أكتر تدفع أقل: ')+esc(tierTxt(p))+'</p>':'')
+     +(out?'<p class="stk out">'+(noPrice&&!(left!==null&&left<=0)?t('Not available','غير متاح'):t('Out of stock','خلص من المخزون'))+'</p>':(left!==null&&left<=5?'<p class="stk">'+t('Only ','فاضل ')+fm(left)+' '+t('left','بس')+'</p>':''))
+     +(!sys&&!out&&!story?'<div class="qty"><button type="button" data-d="-1">−</button><input id="qty" type="number" inputmode="decimal" value="'+minOf(p)+'" min="'+minOf(p)+'" step="'+stepOf(p)+'"'+(left!==null?' max="'+left+'"':'')+'><span>'+(per?unitTxt(p.unit,2):t('pcs','قطعة'))+'</span><button type="button" data-d="1">+</button></div><p class="hint" id="qtot"></p>':'')
+     +(story?'<div id="sbslot">'+SB.formHTML(p)+'</div>':'')+'<div class="btns" style="margin-top:12px"><button class="btn" id="'+(story?'sbadd':'add')+'"'+(out?' disabled aria-disabled="true"':'')+'>'+(out?(noPrice&&!(left!==null&&left<=0)?t('Not available','غير متاح'):t('Out of stock','خلص')):sys?(lic==='rent'?t('Rent it','استأجره'):t('Buy it','اشتريه')):p.kind==='course'?t('Enroll','اشترك'):story?t('Order this story','اطلب القصة دي'):t('Add to cart','ضيف للسلة'))+'</button>'
+       +(cat&&cat.custom&&cat.custom.on?'<a class="btn ghost" href="/-/shop/?cat='+encodeURIComponent(cat.id)+'">'+(sys?t('Need one made for you?','عايز نظام مخصوص ليك؟'):t('Order your own design','اطلب تصميمك الخاص'))+'</a>':'')+'</div>'
+     +(sys&&p.demoUrl?'<div class="demobox"><b>▶ '+t('Try it before you buy','جرّبه قبل ما تشتري')+'</b><div class="drow"><span>'+t('Link','الرابط')+'</span><b dir="ltr">'+esc(p.demoUrl)+'</b></div>'+(p.demoUser?'<div class="drow"><span>'+t('Username','اليوزر')+'</span><b dir="ltr">'+esc(p.demoUser)+'</b>'+copyBtn(p.demoUser)+'</div>':'')+(p.demoPass?'<div class="drow"><span>'+t('Password','الباسورد')+'</span><b dir="ltr">'+esc(p.demoPass)+'</b>'+copyBtn(p.demoPass)+'</div>':'')+'<p class="hint" style="margin-top:6px">'+t('Please do not change the demo password.','لو سمحت ما تغيّرش باسورد التجربة.')+'</p><button class="btn" type="button" id="demo">'+t('Open the demo','افتح التجربة')+'</button></div>':'')
+   +'</div></div>'
+   +(story?SB.previewHTML(p):'')+(isPortrait(p)?ptBlock(p):'')+(catType(p.cat)==='sticker'&&p.stick?laptopHTML(p):'')
+   +(long?'<div class="card pdsec"><h3>'+(sys?t('About the system','عن النظام'):t('Description','الوصف'))+'</h3><p style="white-space:pre-wrap;max-width:none">'+esc(long)+'</p></div>':'')
+   +(feats.length?'<div class="card pdsec"><h3>'+(sys?t('Features','المميزات'):t('What you get','هتاخد إيه'))+'</h3><ul class="tick">'+feats.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')
+   +(bens.length?'<div class="card pdsec"><h3>'+t('What it gives you','بيوفّرلك إيه')+'</h3><ul class="tick">'+bens.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')
+   +((specs.length||qaRows.length)?'<div class="card pdsec"><h3>'+t('Specifications','الخصائص والمواصفات')+'</h3><table class="spect">'+specs.map(x=>{const i=x.indexOf(':');return '<tr>'+(i>0?'<td>'+esc(x.slice(0,i))+'</td><td>'+esc(x.slice(i+1).trim())+'</td>':'<td colspan="2">'+esc(x)+'</td>')+'</tr>'}).join('')+qaRows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table></div>':'');
+  drawMore(p);qtot();lmBlend();if(isPortrait(p))ptBind();if(story)SB.bind(p);
+}
+function drawMore(p){p=p||prod(PID);if(p)$('more').innerHTML=revHTML(p)+relHTML(p)}
+/* the total updates while you change the quantity, with the quantity offer when it applies */
+function qtot(){const p=prod(PID),q=$('qty'),o=$('qtot');if(!p||!q||!o)return;const n=+q.value||minOf(p),tq=n+cartQ(p.id),d=tierOf(p,tq);
+  o.innerHTML=n>1||d?t('Total: ','الإجمالي: ')+'<b>'+fm(lineTotal(p,n,SZ,LC,tq,MAT))+' '+cur()+'</b>'+(d?' · <b class="tierok">-'+d+'%</b>':''):''}
+async function loadRevs(){
+  try{const r=await post('/api/reviews',{pid:PID}),j=await r.json();REVS=r.ok?(j.items||[]):[]}catch(e){REVS=[]}
+  if(ME)REVS.forEach(x=>{if(x.name===(ME.name||ME.username))x.mine=1});drawMore();
+}
+let tracked=false;
+onContent(()=>{draw();if(!tracked&&prod(PID)){tracked=true;post('/api/track',{k:'pview',id:PID}).catch(()=>{});loadRevs()}});
+document.addEventListener('auth',()=>{if(DB)drawMore()});
+document.addEventListener('change',e=>{if(e.target.id==='szsel'){SZ=e.target.value;draw()}if(e.target.name==='lic'){LC=e.target.value;draw()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mat]');if(!b)return;MAT=b.dataset.mat;draw()});
+document.addEventListener('input',e=>{if(e.target.id==='qty')qtot()});
+document.addEventListener('submit',async e=>{if(e.target.id!=='revf')return;e.preventDefault();const m=$('revm'),b=e.target.querySelector('button.btn');
+  /* no stars yet: say it in his language and keep the button as it was, instead of a stuck "sending" */
+  if(!MYST){if(m){m.className='msg err';m.textContent=t('Pick your rating first','اختار تقييمك الأول')}b.disabled=false;return}
+  b.disabled=true;m.className='msg';m.textContent=t('Sending...','بيتبعت...');
+  try{const nm=ME?'':(($('revn')||{}).value||''),r=await post('/api/review',{pid:PID,stars:MYST,text:$('revt').value,name:nm,vid:vidKey()}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(errT(j.error||'Error'));
+    const p=DB.products.find(x=>x.id===PID);if(p)p.rating=j.rating;REVS=null;drawMore();await loadRevs();
+    const mm=$('revm');if(mm){mm.className='msg ok';mm.textContent=t('Thanks! Your review is waiting for review.','شكرًا! تقييمك مستني المراجعة.')}}
+  catch(x){b.disabled=false;m.className='msg err';m.textContent=x.message}});
+document.addEventListener('click',async e=>{
+  const q=e.target.closest('.qty button');if(q){const i=$('qty'),st=+i.step||1,mn=+i.min||0,mx=i.max?+i.max:1e9;i.value=Math.min(mx,Math.max(mn,Math.round((+i.value+ +q.dataset.d*st)*100)/100));qtot();return}
+  if(e.target.id==='sbadd'){
+    /* the story is ordered with the child's details: name, age, dedication and photo.
+       Nothing enters the cart before all of it is there, so an order can never arrive half filled. */
+    const m=$('sb-msg'),g=v=>($(v)||{}).value||'';
+    const child=g('sb-child').trim(),age=g('sb-age').trim(),ded=g('sb-ded').trim(),gen=g('sb-gender')||'boy';
+    const s0=SB.get(PID)||{};
+    const bad=!child?t('Write the child\u2019s name.','اكتب اسم الطفل.'):!(+age>=1&&+age<=10)?t('Write the child\u2019s age, from 1 to 10.','اكتب سن الطفل، من ١ لـ ١٠.'):!ded?t('Write the dedication. It is printed inside the book.','اكتب الإهداء — ده اللي بيتطبع جوه الكتاب.'):!s0.photoId?t('Upload the child\u2019s photo, so we can draw them in the story.','ارفع صورة الطفل عشان نرسمه في القصة.'):'';
+    if(bad){
+      /* the dedication has its own inline note under the field: say it once, there */
+      const dm=$('sb-dedmsg'),dd=$('sb-ded');
+      if(!ded&&dm&&dd){dm.style.display='block';dd.style.borderColor='#E23A16';if(m){m.className='msg';m.textContent=''}
+        try{dd.focus();dd.scrollIntoView({block:'center',behavior:'smooth'})}catch(x){}return}
+      if(m){m.className='msg err';m.textContent=bad}return}
+    SB.set(PID,Object.assign({},s0,{child:child,age:age,dedication:ded,gender:gen}));
+    addToCart(PID,1,{});
+    if(m){m.className='msg ok';m.innerHTML='\u2713 '+t('Added. The story details are with it.','اتضافت. بيانات القصة معاها.')+' \u00b7 <a class="btn sm" href="/-/checkout/">'+t('Go to the checkout','روح للدفع')+'</a>'}
+    return;
+  }
+  if(e.target.id==='add'){addToCart(PID,$('qty')?+$('qty').value:1,{s:SZ,l:LC,m:isPortrait(prod(PID))?MAT:''});qtot();return}
+  if(e.target.id==='demo'){const p=prod(PID);if(p)ext(p.demoUrl);return}
+  const gt=e.target.closest('[data-gal]');
+  if(gt){const p=prod(PID),imgs=galOf(p),u=imgs[+gt.dataset.gal];if(u){const gi=$('gimg'),gm=$('gmain');if(gi)gi.src=thumb(u,1000);if(gm)gm.dataset.zoom=u;document.querySelectorAll('[data-gal]').forEach(b=>b.classList.toggle('on',b===gt))}return}
+  const st=e.target.closest('[data-st]');if(st){MYST=+st.dataset.st;document.querySelectorAll('[data-st]').forEach(b=>b.classList.toggle('on',+b.dataset.st<=MYST));return}
+  const dr=e.target.closest('[data-delrev]');if(dr){if(!confirm(t('Delete this review?','تمسح التقييم ده؟')))return;const r=await fetch('/api/admin/reviews/'+dr.dataset.delrev,{method:'DELETE'});if(r.ok){const j=await r.json().catch(()=>null);if(j&&j.content){DB=j.content;try{localStorage.setItem('hookdb',JSON.stringify(DB))}catch(x){}}loadRevs()}return}
+  if(e.target.closest('#share')){const p=prod(PID);if(!p)return;const url=siteLink(),text=L(p.name)+' - '+fm(optPrice(p,SZ,LC,isPortrait(p)?MAT:''))+' '+cur();
+    if(navigator.share){try{await navigator.share(url?{title:L(p.name),text,url}:{title:L(p.name),text})}catch(x){}return}
+    ext('https://wa.me/?text='+encodeURIComponent(text+(url?'\n'+url:'')))}
+});
+</script></body></html>

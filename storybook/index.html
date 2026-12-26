@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><base href="/-/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Story orders | Hook</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css?v=117"><link rel="stylesheet" href="admin-extra.css?v=117"><body>
+<main>
+<section class="phero"><div class="wrap"><span class="script" data-ar="الإدارة">Admin</span><h1 data-ar="طلبات القصص">Story orders</h1>
+<p data-ar="كل طلب قصة ببيانات الطفل، ومن هنا بتطلّع الكتاب.">Every story order with the child's details, and the book is made from here.</p></div></section>
+<section style="padding-top:20px"><div class="wrap" id="dash"><p>…</p></div></section>
+</main>
+<script src="config.js?v=117"></script><script src="seed.js?v=117"></script><script src="app.js?v=117"></script>
+<script src="admin-ui.js?v=117"></script><script src="admin-extra.js?v=117"></script>
+<script>
+/* Story orders. This page only reads orders and asks the local book service for a PDF:
+   it changes nothing in the shop and nothing in the other admin pages. */
+const BOOKAPI=()=>window.HOOK_BOOK_API||'http://127.0.0.1:5001';
+const storiesOf=o=>(((o||{}).extra||{}).story||[]).filter(Boolean);
+const storyProds=()=>((DB&&DB.products)||[]).filter(p=>p.kind==='storybook');
+const GEN={};
+
+async function photoData(id){
+  if(!id)return '';
+  const r=await fetch('/api/receipt/get',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:id})});
+  const j=await r.json().catch(()=>({}));
+  /* the shim unwraps {d:...} already; a plain call keeps it wrapped */
+  return (j&&(j.data||(j.d&&j.d.data)))||'';
+}
+
+async function makeBook(o,btn,box){
+  const s=storiesOf(o)[0];
+  btn.disabled=true;btn.textContent=t('Working...','بيتعمل...');box.innerHTML='';
+  try{
+    const b64=await photoData(s.photoId);
+    const r=await fetch(BOOKAPI()+'/generate',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({orderId:o.id,story:s.story,name:s.child,age:s.age,gender:s.gender,
+        dedication:s.dedication,photoB64:b64})});
+    const j=await r.json();
+    if(!j.ok)throw new Error(j.error||'Error');
+    GEN[o.id]=j;
+    box.innerHTML='<div class="msg ok" style="margin-top:8px">✓ '+t('Book ready','الكتاب جاهز')+' · '+j.pages+' '+t('pages','صفحة')+' · '
+      +j.trim_mm[0]+'×'+j.trim_mm[1]+' mm · <a class="btn sm" href="'+BOOKAPI()+j.pdf+'" target="_blank" rel="noopener">'+t('Open the PDF','افتح الـ PDF')+'</a>'
+      +' <a class="btn ghost sm" href="'+BOOKAPI()+j.dir+'/editable.zip">'+t('Editable files','الملفات القابلة للتعديل')+'</a></div>'
+      +(j.missing_art&&j.missing_art.length?'<p class="msg err">'+t('Pages without art: ','صفحات من غير رسم: ')+esc(j.missing_art.join(', '))+'</p>':'');
+    btn.textContent=t('Make it again','طلّعه تاني');btn.disabled=false;
+  }catch(e){
+    box.innerHTML='<p class="msg err">'+t('The book did not come out: ','الكتاب مطلعش: ')+esc(e.message)
+      +' — '+t('is the book service running? (python3 gen.py)','خدمة الكتب شغالة؟ (python3 gen.py)')+'</p>';
+    btn.textContent=t('Try again','جرّب تاني');btn.disabled=false;
+  }
+}
+
+adminPage('orders.view',body=>{
+  const list=(ST.orders||[]).filter(o=>storiesOf(o).length);
+  const prods=storyProds();
+  body.innerHTML=
+   '<div class="card"><h3 style="margin-top:0">💵 '+t('The price of a story','سعر القصة')+'</h3>'
+   +'<p style="opacity:.8;font-size:.92rem">'+t('The same price the customer sees in the shop. Change it here and it changes there.','نفس السعر اللي العميل بيشوفه في المتجر. غيّره هنا وبيتغير هناك.')+'</p>'
+   +(prods.length?prods.map(p=>'<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0">'
+       +'<b style="flex:1 1 180px">'+esc(L(p.name))+'</b>'
+       +'<input type="number" min="1" step="50" value="'+esc(p.price)+'" data-price="'+esc(p.id)+'" style="width:120px" aria-label="'+t('Price','السعر')+'">'
+       +'<span>'+esc(cur())+'</span>'
+       +'<button class="btn sm" data-saveprice="'+esc(p.id)+'">'+t('Save','احفظ')+'</button>'
+       +'<span class="msg" data-pmsg="'+esc(p.id)+'"></span></div>').join('')
+     :'<p class="hint">'+t('No story is in the shop yet. Add one from the shop admin.','لسه مفيش قصة في المتجر. ضيف واحدة من إدارة المتجر.')+'</p>')
+   +'</div>'
+   +'<div class="card" style="margin-top:18px"><h3 style="margin-top:0">🛒 '+t('The stories in the shop','القصص في المتجر')+'</h3>'
+   +'<p style="opacity:.8;font-size:.92rem">'+t('The list is in img/stories/catalog.json. One press puts every story in the shop under its own section, with its cover and its four preview pages. A story that is already there is skipped, so you can press it again safely.','اللستة في img/stories/catalog.json. ضغطة واحدة بتنزّل كل قصة في المتجر تحت قسمها، بغلافها وأربع صفحات معاينة. القصة اللي موجودة بتتخطى، فتقدر تدوس تاني بأمان.')+'</p>'
+   +'<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" id="sbsync">'+t('Put the stories in the shop','نزّل القصص في المتجر')+'</button>'
+   +'<span class="msg" id="sbsyncmsg"></span></div>'
+   +'</div>'
+   +'<div class="card" style="margin-top:18px"><h3 style="margin-top:0">📖 '+t('Story orders','طلبات القصص')+' ('+list.length+')</h3>'
+   +'<p style="opacity:.8;font-size:.92rem;margin-top:-6px">'+t('Every story order is a normal order: it is in the orders page and in the invoice too. Write the price you agreed on here and it goes straight to the customer.','كل طلب قصة هو طلب عادي: موجود في صفحة الطلبات وفي الفاتورة زي أي أوردر. اكتب السعر اللي اتفقت عليه هنا وبيوصل للعميل على طول.')+'</p>'
+   +'<div class="sbq"><input id="sbq" placeholder="'+t('Search by order number, name or phone...','دوّر برقم الطلب أو اسم العميل أو التليفون...')+'"></div>'
+   +'<div class="sbbar">'
+     +'<label class="chk" style="margin:0"><input type="checkbox" id="sball"><span>'+t('Select all','حدد الكل')+'</span></label>'
+     +'<span class="dim" id="sbsel">'+t('Nothing selected','مفيش محدد')+'</span>'
+     +'<span class="sbgap"></span>'
+     +'<input type="number" id="sbprice" min="1" step="10" placeholder="'+t('The new price','السعر الجديد')+'">'
+     +'<button class="btn sm" id="sbapply">'+t('Change the price of the selected','غيّر سعر المحددين')+'</button>'
+     +'<span class="dim">'+t('or','أو')+'</span>'
+     +'<input type="number" id="sbnum" min="1" step="1" placeholder="N" style="width:86px">'
+     +'<button class="btn ghost sm" id="sbapplyn">'+t('Change the price of the first N','غيّر سعر أول N')+'</button>'
+   +'</div>'
+   +'<p class="msg" id="sbmsg" style="margin:6px 0 0"></p>'
+   +'<div id="sblist"></div>'
+   +'</div>';
+
+  renderStories();
+
+  /* the child's photo, from the private file the order carried */
+  body.querySelectorAll('[data-ph]').forEach(async img=>{
+    const id=img.dataset.ph;if(!id)return;
+    const d=await photoData(id);
+    if(d)img.src=d.startsWith('data:')?d:'data:image/jpeg;base64,'+d;
+  });
+});
+
+/* put every story in the catalogue into the shop: the section first, then the products.
+   The list carries kind=storybook and the story id, which is what the product page needs to show the order form. */
+async function syncStories(btn,msg){
+  btn.disabled=true;msg.className='msg';msg.textContent=t('Reading the list...','بنقرا اللستة...');
+  try{
+    const cat=await (await fetch('img/stories/catalog.json',{cache:'no-store'})).json();
+    /* a story that is already in the shop is skipped by its story id, not only by its code:
+       a product added by hand has no code, and this must never make a second copy of it */
+    const have={};((DB&&DB.products)||[]).forEach(p=>{if(p&&p.kind==='storybook'&&p.story)have[p.story]=1});
+    const items=(cat||[]).filter(x=>x&&x.ready!==0&&!have[x.story]);
+    if(!items.length){msg.className='msg ok';msg.textContent=t('Every story in the list is already in the shop.','كل القصص اللي في اللستة موجودة في المتجر خلاص.');btn.disabled=false;return}
+    let shop=((DB&&DB.categories&&DB.categories.shop)||[]).slice();
+    let sec=shop.filter(c=>c.id==='stories'||(c.name&&String(c.name.ar||'').indexOf('قصص')>=0))[0];
+    if(!sec){
+      msg.textContent=t('Adding the stories section...','بنضيف قسم القصص...');
+      const list=shop.concat([{id:'stories',name:{en:'Personalized children stories',ar:'قصص أطفال مخصصة'},type:'product',
+        subs:[{id:'adventure',name:{en:'Adventures',ar:'مغامرات'}},{id:'edu',name:{en:'Learning',ar:'تعليمي'}},{id:'heroes',name:{en:'Heroes and fantasy',ar:'أبطال وخيال'}},{id:'occasions',name:{en:'Occasions',ar:'مناسبات'}}]}]);
+      const r=await api('/api/admin/categories','PUT',{kind:'shop',list:list});
+      if(!r.ok){msg.className='msg err';msg.textContent=errT((r.j&&r.j.error)||'Error');btn.disabled=false;return}
+      DB.categories=r.j.content.categories;shop=DB.categories.shop||[];
+      sec=shop.filter(c=>(c.name&&String(c.name.ar||'').indexOf('قصص')>=0))[0];
+      if(!sec){msg.className='msg err';msg.textContent=t('The section was not added.','القسم مضافش.');btn.disabled=false;return}
+    }
+    msg.textContent=t('Adding the stories...','بنضيف القصص...');
+    let added=0,skipped=0,fails=[];
+    for(let i=0;i<items.length;i+=20){
+      const r=await api('/api/admin/products/bulk','POST',{items:items.slice(i,i+20).map(x=>Object.assign({},x,{cat:sec.id}))});
+      if(r.ok){added+=r.j.added||0;skipped+=(r.j.skipped||[]).length}
+      else fails.push(errT((r.j&&r.j.error)||'Error'));
+    }
+    if(fails.length&&!added){msg.className='msg err';msg.textContent=fails[0];btn.disabled=false;return}
+    msg.className='msg ok';msg.textContent='✓ '+t('Added ','اتضاف ')+added+t(', already there ','، وموجود قبل كده ')+skipped;
+    setTimeout(()=>location.reload(),1400);
+  }catch(e){msg.className='msg err';msg.textContent=String((e&&e.message)||e);btn.disabled=false}
+}
+
+document.addEventListener('click',async e=>{
+  const sy=e.target.closest('#sbsync');
+  if(sy)return syncStories(sy,document.getElementById('sbsyncmsg'));
+  const g=e.target.closest('[data-gen]');
+  if(g){const o=(ST.orders||[]).find(x=>x.id===g.dataset.gen);
+    return makeBook(o,g,document.querySelector('[data-out="'+o.id+'"]'));}
+  const s=e.target.closest('[data-saveprice]');
+  if(s){
+    const id=s.dataset.saveprice,inp=document.querySelector('[data-price="'+id+'"]'),m=document.querySelector('[data-pmsg="'+id+'"]');
+    const v=+inp.value;if(!(v>0)){m.className='msg err';m.textContent=t('Write a price','اكتب سعر');return}
+    m.className='msg';m.textContent=t('Saving...','بيحفظ...');
+    /* the product edit route is PUT and rebuilds the whole product, so we send it back as it is with the new price */
+    const prod=(DB.products||[]).filter(x=>x.id===id)[0]||{};
+    const body=Object.assign({},prod);delete body.id;delete body.sold;delete body.added;delete body.rating;body.price=v;
+    const r=await api('/api/admin/products/'+id,'PUT',body);
+    if(r.ok){m.className='msg ok';m.textContent='✓ '+t('Saved','اتحفظ');
+      const p=(DB.products||[]).find(x=>x.id===id);if(p)p.price=v;}
+    else{m.className='msg err';m.textContent=errT(r.j.error||'Error')}
+  }
+});
+
+/* ---------- the price of a story order, one by one or for a group ---------- */
+const sbn=v=>{const x=Number(v||0);return isFinite(x)?x:0};
+let SBQ='';const SBSEL=new Set();
+const sbAll=()=>(ST.orders||[]).filter(o=>storiesOf(o).length);
+const sbVisible=()=>{const q=SBQ.trim().toLowerCase();const list=sbAll();
+  if(!q)return list;
+  return list.filter(o=>{const x=o.extra||{},s=storiesOf(o)[0]||{};
+    return JSON.stringify([x.inv,x.name,x.phone,(o.customer||{}).name,o.id,s.child,s.title]).toLowerCase().includes(q)})};
+function sbPhotos(root){
+  root.querySelectorAll('[data-ph]').forEach(async img=>{
+    const id=img.dataset.ph;if(!id)return;
+    const d=await photoData(id);
+    if(d)img.src=d.startsWith('data:')?d:'data:image/jpeg;base64,'+d;
+  });
+}
+function sbCount(){
+  const n=SBSEL.size,el=document.getElementById('sbsel');
+  if(el)el.textContent=n?t(n+' selected',n+' محدد'):t('Nothing selected','مفيش محدد');
+  const all=document.getElementById('sball');
+  if(all){const v=sbVisible();all.checked=v.length>0&&v.every(o=>SBSEL.has(o.id));all.indeterminate=!all.checked&&v.some(o=>SBSEL.has(o.id))}
+}
+function renderStories(){
+  const box=document.getElementById('sblist');if(!box)return;
+  const list=sbVisible();
+  if(!list.length){box.innerHTML='<p class="hint">'+(SBQ?t('No story order matches.','مفيش طلب قصة مطابق.'):t('No story orders yet.','لسه مفيش طلبات قصص.'))+'</p>';sbCount();return}
+  box.innerHTML=list.map(o=>{
+    const s=storiesOf(o)[0]||{},x=o.extra||{},total=sbn(o.total),paid=sbn(x.paid);
+    return '<div class="sbrow'+(SBSEL.has(o.id)?' on':'')+'" data-id="'+esc(o.id)+'">'
+     +'<label class="sbckw"><input type="checkbox" class="sbck" data-id="'+esc(o.id)+'"'+(SBSEL.has(o.id)?' checked':'')+' aria-label="'+t('Select','اختيار')+'"></label>'
+     +'<div class="sbph"><img data-ph="'+esc(s.photoId||'')+'" alt=""></div>'
+     +'<div class="sbmain">'
+       +'<div><b dir="ltr">'+esc(x.inv||o.id)+'</b> · <span class="dim">'+esc(day(o.at))+'</span> · <span class="badge">'+t(...(ORD[o.status]||[o.status,o.status]))+'</span></div>'
+       +'<div style="margin-top:3px">'+t('Story','القصة')+': <b>'+esc(s.title||s.story||'—')+'</b></div>'
+       +'<div>'+t('For','لـ')+' <b>'+esc(s.child||'—')+'</b>'+(s.age?' · '+esc(s.age)+' '+t('years','سنة'):'')+' · '+(s.gender==='girl'?t('girl','بنت'):t('boy','ولد'))+'</div>'
+       +(s.dedication?'<div style="opacity:.85">'+t('Dedication','الإهداء')+': '+esc(s.dedication)+'</div>':'')
+       +'<div class="dim" style="font-size:.9rem">'+esc(x.name||'')+(x.phone?' · '+esc(x.phone):'')+'</div>'
+     +'</div>'
+     +'<div class="sbprice"><span class="dim">'+t('The price of the order','سعر الطلب')+'</span>'
+       +'<div class="sbprow"><input type="number" min="1" step="10" value="'+esc(total)+'" data-oprice="'+esc(o.id)+'" aria-label="'+t('Price','السعر')+'">'
+       +'<span class="dim">'+esc(cur())+'</span>'
+       +'<button class="btn sm" data-osave="'+esc(o.id)+'">'+t('Save','احفظ')+'</button></div>'
+       +'<span class="msg" data-omsg="'+esc(o.id)+'"></span>'
+       +'<div class="dim" style="font-size:.88rem">'+t('paid ','مدفوع ')+fm(paid)+' · '+t('remaining ','متبقي ')+'<b>'+fm(Math.max(0,total-paid))+'</b></div>'
+     +'</div>'
+     +'<div class="sbact"><button class="btn" data-gen="'+esc(o.id)+'">'+t('Make the book','طلّع الكتاب')+'</button><div data-out="'+esc(o.id)+'"></div></div>'
+    +'</div>';
+  }).join('');
+  sbPhotos(box);sbCount();
+}
+function sbSetPrice(ids,price,btn){
+  const msg=document.getElementById('sbmsg');
+  if(!ids.length){msg.className='msg err';msg.textContent=t('Choose at least one order first.','اختار طلب واحد على الأقل الأول.');return}
+  if(!(price>0)){msg.className='msg err';msg.textContent=t('Write a price first.','اكتب السعر الأول.');return}
+  if(!confirm(t('The price of '+ids.length+' order(s) will become '+price+'. Continue?','سعر '+ids.length+' طلب هيبقى '+price+' ج.م. تحب تكمل؟')))return;
+  if(btn)btn.disabled=true;
+  msg.className='msg';msg.textContent=t('Saving...','بيحفظ...');
+  api('/api/admin/orders/price','POST',{ids:ids,price:price}).then(r=>{
+    if(btn)btn.disabled=false;
+    if(!r.ok){msg.className='msg err';msg.textContent=errT((r.j&&r.j.error)||'Error');return}
+    const done=r.j.done||0,sk=(r.j.skipped||[]);
+    (ST.orders||[]).forEach(o=>{if(ids.indexOf(o.id)>=0&&sk.indexOf(((o.extra||{}).inv)||'')<0)o.total=price});
+    SBSEL.clear();renderStories();
+    msg.className='msg ok';msg.textContent='✓ '+t('The price changed for '+done+' order(s).','السعر اتغير في '+done+' طلب.')+(sk.length?' '+t('Skipped (paid more than the new price): ','اتخطى (مدفوع أكتر من السعر الجديد): ')+sk.join(', '):'');
+  }).catch(e=>{if(btn)btn.disabled=false;msg.className='msg err';msg.textContent=String((e&&e.message)||e)});
+}
+document.addEventListener('change',e=>{
+  const ck=e.target.closest('.sbck');
+  if(ck){const id=ck.dataset.id;if(ck.checked)SBSEL.add(id);else SBSEL.delete(id);
+    const row=ck.closest('.sbrow');if(row)row.classList.toggle('on',ck.checked);sbCount();return}
+  if(e.target.id==='sball'){const on=e.target.checked;sbVisible().forEach(o=>{if(on)SBSEL.add(o.id);else SBSEL.delete(o.id)});
+    document.querySelectorAll('.sbck').forEach(c=>{c.checked=on;const r=c.closest('.sbrow');if(r)r.classList.toggle('on',on)});sbCount();return}
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='sbq'){SBQ=e.target.value;renderStories()}
+});
+document.addEventListener('click',async e=>{
+  const sv=e.target.closest('[data-osave]');
+  if(sv){
+    const id=sv.dataset.osave,inp=document.querySelector('[data-oprice="'+id+'"]'),m=document.querySelector('[data-omsg="'+id+'"]');
+    const v=+inp.value;
+    if(!(v>0)){m.className='msg err';m.textContent=t('Write a price','اكتب سعر');return}
+    m.className='msg';m.textContent=t('Saving...','بيحفظ...');sv.disabled=true;
+    const r=await api('/api/admin/orders/'+id,'PATCH',{price:v});
+    sv.disabled=false;
+    if(r.ok){m.className='msg ok';m.textContent='✓ '+t('Saved','اتحفظ');
+      const o=(ST.orders||[]).find(x=>x.id===id);if(o){o.total=v;(o.extra||{}).subtotal=v-((((o.extra||{}).ship||{}).fee)||0);(o.extra||{}).due=Math.max(0,v-((o.extra||{}).paid||0))}
+      const row=sv.closest('.sbrow');const due=row&&row.querySelector('.dim b');if(due&&o)due.textContent=fm(Math.max(0,v-(((o.extra||{}).paid)||0)));
+    } else m.className='msg err',m.textContent=errT((r.j&&r.j.error)||'Error');
+    return;
+  }
+  if(e.target.id==='sbapply'){const p=+document.getElementById('sbprice').value;return sbSetPrice([...SBSEL],p,e.target)}
+  if(e.target.id==='sbapplyn'){
+    const n=Math.max(1,Math.floor(+document.getElementById('sbnum').value||0));
+    const p=+document.getElementById('sbprice').value;
+    const ids=sbVisible().slice(0,n).map(o=>o.id);
+    return sbSetPrice(ids,p,e.target);
+  }
+});
+
+</script></body></html>

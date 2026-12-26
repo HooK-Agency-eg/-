@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><base href="/-/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orders and invoices | Hook</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css?v=117">
+<link rel="stylesheet" href="admin-extra.css?v=117"><link rel="canonical" href="https://hook-agency-eg.github.io/-/orders/"></head><body>
+<main>
+<section class="phero"><div class="wrap"><span class="script" data-ar="الإدارة">Admin</span><h1 data-ar="الطلبات والفواتير">Orders and invoices</h1></div></section>
+<section style="padding-top:20px"><div class="wrap" id="dash"><p>…</p></div></section>
+</main><script src="config.js?v=117"></script><script src="seed.js?v=117"></script><script src="app.js?v=117"></script><script src="admin-ui.js?v=117"></script><script src="admin-extra.js?v=117"></script>
+<script>
+
+/* the page opens on the new orders, because that is what needs his attention first */
+let FS='new',FQ='';
+/* his deposit percentage, read here so the page cannot break when the content or an older app.js has no value */
+const DPCT=()=>{try{const p=+(((typeof DB!=='undefined'&&DB&&DB.pay)||{}).dep);return (p>0&&p<=100)?p:30}catch(e){return 30}};
+
+const owner=()=>!!ME&&ME.role==='admin';
+function askDelete(id){
+  const o=ST.orders.find(x=>x.id===id)||{},inv=(o.extra||{}).inv||id;
+  const d=document.createElement('dialog');document.body.appendChild(d);
+  d.innerHTML='<form><h3>'+t('Delete this order?','تحذف الطلب ده؟')+'</h3>'
+   +'<p>'+t('Order ','الطلب ')+'<b dir="ltr">'+esc(inv)+'</b>'+t(' will disappear from your orders, the dashboard, the reports and the customer account. The invoice and the payment photo stay on file, so nothing that points at this order breaks. Only you can delete orders, not your staff.',' هيختفي من الطلبات ومن لوحة التحكم ومن التقارير ومن حساب العميل. الفاتورة وصورة الدفع بتفضل محفوظة، فمفيش حاجة بتتكسر. إنت بس اللي تقدر تحذف، مش الموظفين.')+'</p>'
+   +'<p class="msg err" id="dmsg"></p><div class="row"><button class="btn" type="submit">'+t('Delete it','احذفه')+'</button><button class="btn ghost" type="button" id="dno">'+t('Keep it','سيبه')+'</button></div></form>';
+  const f=d.querySelector('form'),close=()=>{d.close();d.remove()};
+  f.querySelector('#dno').onclick=close;d.addEventListener('cancel',close);
+  f.onsubmit=async ev=>{ev.preventDefault();const m=f.querySelector('#dmsg'),btn=f.querySelector('[type=submit]');m.className='msg';m.textContent=t('Deleting...','بيحذف...');btn.disabled=true;
+    const r=await api('/api/admin/orders/'+id,'DELETE',{});
+    if(r.ok){close();afterSave()}else{btn.disabled=false;m.className='msg err';m.textContent=errT(r.j.error||'Error')}};
+  d.showModal();
+}
+/* nothing in this tab is not the same as nothing at all: say which it is, and offer the way out */
+function ordersEmpty(list){
+  const all=(ST&&ST.orders)||[];
+  if(!all.length)return '<div class="card"><h3>'+t('No orders yet','لسه مفيش طلبات')+'</h3><p style="opacity:.8">'+t('Orders will show up here the moment a customer sends one.','الطلبات هتظهر هنا أول ما عميل يبعت طلب.')+'</p></div>';
+  const others=all.filter(o=>FS==='all'||o.status!==FS).length;
+  return '<div class="card"><h3>'+t('Nothing in ','مفيش حاجة في ')+(FS==='all'?t('this view','العرض ده'):t(...(ORD[FS]||[FS,FS])))+'</h3>'
+    +'<p style="opacity:.8">'+t('There are ','فيه ')+others+' '+t('orders in the other statuses.','طلب في حالات تانية.')+'</p>'
+    +'<p style="margin-top:12px"><button type="button" class="btn" data-fs="all">'+t('Show all orders','اعرض كل الطلبات')+'</button></p></div>';
+}
+function ordersTable(){
+  const man=can('orders.manage'),q=FQ.trim().toLowerCase();
+  const list=ST.orders.filter(o=>(FS==='all'||o.status===FS)&&(!q||JSON.stringify([o.user,o.extra,o.items.map(i=>i.name+i.sku)]).toLowerCase().includes(q)));
+  $('otab').innerHTML=list.length?tbl([t('Order','الطلب'),t('Date','التاريخ'),t('Customer','العميل'),t('Items','العناصر'),t('Amounts','المبالغ'),t('Status','الحالة'),''],list.map(o=>{const x=o.extra||{};
+    return '<tr class="ordrow">'
+     +'<td dir="ltr"><b>'+esc(x.inv||'-')+'</b></td>'
+     +'<td class="dim">'+esc(day(o.at))+'</td>'
+     +'<td>'+hkOrderFactsShort(o)+'</td>'
+     +'<td>'+hkItemsShort(o)+'</td>'
+     +'<td>'+hkAmounts(o)+'</td>'
+     +'<td>'+(man?'<select data-ord="'+esc(o.id)+'">'+Object.keys(ORD).map(k=>'<option value="'+k+'"'+(k==o.status?' selected':'')+'>'+t(...ORD[k])+'</option>').join('')+'</select>':'<span class="badge">'+t(...ORD[o.status])+'</span>')+'</td>'
+     +'<td class="nw"><div class="ordacts">'
+       +'<div class="aline">'
+         +((man&&o.status!=='cancelled'&&!x.pickup)?'<button class="btn sm" data-shipfee="'+esc(o.id)+'">'+t('Set the shipping price','حدد سعر الشحن')+'</button>':'')
+         +(man?'<button class="btn ghost sm" data-receipt="'+esc(o.id)+'">'+t('Upload the payment photo','ارفع صورة الدفع')+'</button>':'')
+       +'</div>'
+       +'<div class="aline">'
+         +'<button class="btn ghost sm" data-details="'+esc(o.id)+'">'+t('View the order details','عرض تفاصيل الطلب')+'</button>'
+         +'<button class="btn ghost sm" data-label="'+esc(o.id)+'">'+t('Label','بوليصة')+'</button>'
+         +'<button class="btn ghost sm" data-pdf="'+esc(o.id)+'">PDF</button>'
+         +(owner()?'<button class="btn ghost sm" data-del="'+esc(o.id)+'" aria-label="'+t('Delete','حذف')+'">🗑</button>':'')
+       +'</div>'
+     +'</div></td></tr>'})):ordersEmpty(list);
+}
+adminPage('orders.view',body=>{
+  const cnt=k=>k==='all'?ST.orders.length:ST.orders.filter(o=>o.status===k).length;
+  /* the statuses are tabs: the count is inside the tab, the open one is marked, and every tab filters the table */
+  const tab=(k,label)=>'<button type="button" class="otab'+(FS===k?' on':'')+'" data-fs="'+k+'"'+(FS===k?' aria-current="page"':'')+'>'
+    +'<span>'+label+'</span><b>'+cnt(k)+'</b></button>';
+  body.innerHTML='<div class="otabs" role="tablist">'+tab('all',t('All statuses','كل الحالات'))+Object.keys(ORD).map(k=>tab(k,t(...ORD[k]))).join('')+'</div>'
+   +'<div class="card" style="margin-top:18px"><div class="oh" style="margin-bottom:12px"><h3 style="margin:0">'+(FS==='all'?t('All orders','كل الطلبات'):t(...ORD[FS]))+'</h3><input id="oq" placeholder="'+t('Search name, phone, invoice...','دوّر بالاسم أو التليفون أو الفاتورة...')+'" value="'+esc(FQ)+'" style="width:240px;margin-inline-start:auto"></div>'
+   +(can('orders.manage')?'<p style="opacity:.8;font-size:.92rem;margin-bottom:10px">'+t('When you choose "confirmed" you write what the customer paid; then the customer gets an email with the confirmation, the paid and remaining amounts and the invoice. Nothing is emailed when the order is placed.','لما تختار "مؤكد" بتكتب العميل دفع كام، وبعدها العميل بيوصله إيميل بتأكيد الطلب والمدفوع والمتبقي والفاتورة. مفيش أي إيميل بيتبعت لما الطلب بيتعمل.')+'</p>':'')+'<div id="otab"></div></div>';
+  if(can('orders.manage')){const P=(DB&&DB.pay)||{};body.insertAdjacentHTML('beforeend','<div class="card" style="margin-top:20px"><h3>💳 '+t('How customers pay you (InstaPay / wallet)','طرق الدفع للعملاء (إنستاباي / محفظة)')+'</h3><p style="opacity:.8;font-size:.92rem">'+t('Shown after each order and in the customer\'s orders, with a button to send the transfer photo. The photo appears here next to the order.','بتظهر بعد كل طلب وفي طلبات العميل، مع زرار يبعت صورة التحويل. الصورة بتظهر هنا جنب الطلب.')+'</p>'
+    +'<form id="payf" class="admbox"><label class="chk" style="grid-column:1/-1"><input type="checkbox" id="pay-on"'+(P.on?' checked':'')+'><span>'+t('Show the payment details to customers','اعرض بيانات الدفع للعملاء')+'</span></label><label><span>'+t('InstaPay address or number','عنوان أو رقم إنستاباي')+'</span><input id="pay-ip" dir="ltr" value="'+esc(P.instapay||'')+'" placeholder="name@instapay"></label><label><span>'+t('Wallet number','رقم المحفظة')+'</span><input id="pay-w" dir="ltr" inputmode="tel" value="'+esc(P.wallet||'')+'" placeholder="010..."></label><label><span>'+t('Note in English','ملاحظة بالإنجليزي')+'</span><textarea id="pay-ne" rows="3">'+esc((P.note||{}).en||'')+'</textarea></label><label><span>'+t('Note in Arabic','ملاحظة بالعربي')+'</span><textarea id="pay-na" rows="3" dir="rtl">'+esc((P.note||{}).ar||'')+'</textarea></label>'
+    
+    +'<div class="payfoot"><button class="btn" type="submit">'+t('Save','احفظ')+'</button><p class="msg" id="pay-m"></p></div></form></div>');
+    $('payf').onsubmit=async e=>{e.preventDefault();const m=$('pay-m');m.className='msg';m.textContent=t('Saving...','بيحفظ...');
+      const r=await fetch('/api/admin/pay',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({on:$('pay-on').checked,instapay:$('pay-ip').value,wallet:$('pay-w').value,note:{en:$('pay-ne').value,ar:$('pay-na').value}})}),j=await r.json().catch(()=>({}));
+      if(r.ok){if(j.content){DB=j.content;try{localStorage.setItem('hookdb',JSON.stringify(DB))}catch(x){}}m.textContent='✓ '+t('Saved','اتحفظ')}else{m.className='msg err';m.textContent=errT(j.error||'Error')}}}
+  ordersTable();const q=$('oq');if(q)q.oninput=e=>{FQ=e.target.value;ordersTable()};
+});
+/* a status tab filters the table, and the choice stays while he works */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fs]');if(!b)return;FS=b.dataset.fs;redraw()});
+document.addEventListener('change',async e=>{
+  const sel=e.target.closest('select[data-ord]');if(!sel)return;const o=ST.orders.find(x=>x.id===sel.dataset.ord),v=sel.value;
+  if(v==='confirmed')return payDialog(o,true,ok=>{ok?afterSave():redraw()});
+  if(v==='out')return outDialog(o,ok=>{ok?afterSave():redraw()});
+  if(v==='done')return doneDialog(o,ok=>{ok?afterSave():redraw()});
+  if(v==='cancelled'&&!confirm(t('Cancel this order? The stock and the coupon use go back.','تلغي الطلب ده؟ المخزون واستخدام الكوبون هيرجعوا.'))){redraw();return}
+  const r=await api('/api/admin/orders/'+o.id,'PATCH',{status:v});if(r.ok)afterSave();else{alert(errT(r.j.error||'Error'));redraw()}
+});
+/* he uploads the payment photo himself when the customer sends it to him on WhatsApp */
+function uploadReceipt(o){
+  if(!o)return;
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/png,image/jpeg,image/webp';
+  inp.onchange=async()=>{
+    const f=inp.files&&inp.files[0];if(!f)return;
+    const d=document.createElement('dialog');document.body.appendChild(d);
+    d.innerHTML='<form><h3>'+t('Upload the payment photo','ارفع صورة الدفع')+' <span dir="ltr">'+esc((o.extra||{}).inv||'')+'</span></h3>'
+     +'<p class="msg" id="urm">'+t('Uploading the photo...','بيرفع الصورة...')+'</p>'
+     +'<div class="row"><button class="btn ghost" type="button" id="urc">'+t('Close','إغلاق')+'</button></div></form>';
+    const close=()=>{d.close();d.remove()};
+    d.querySelector('#urc').onclick=close;d.showModal();
+    try{
+      if(!window.custUpload)await loadScript('custom.js');
+      const fileId=await custUpload(f,true);
+      const r=await api('/api/admin/orders/'+o.id,'PATCH',{receiptId:fileId});
+      if(!r.ok)throw new Error(errT((r.j||{}).error||'Error'));
+      close();afterSave();
+    }catch(err){const m=d.querySelector('#urm');if(m){m.className='msg err';m.textContent=err.message||String(err)}}
+  };
+  inp.click();
+}
+/* marking it delivered closes the order: the remaining cash is recorded and nothing is left open */
+function doneDialog(o,done){
+  const ex=o.extra||{},paid=+ex.paid||0,left=Math.max(0,Math.round((o.total-paid)*100)/100);
+  const d=document.createElement('dialog');document.body.appendChild(d);
+  d.innerHTML='<form><h3>'+t('Mark it delivered?','تم التسليم؟')+'</h3>'
+   +'<p>'+t('Order ','الطلب ')+'<b dir="ltr">'+esc(ex.inv||'')+'</b>'+t(' closes the moment you mark it delivered, and it leaves the open orders.',' بيتقفل أول ما تعلّمه تم التسليم، ويخرج من الطلبات المفتوحة.')+'</p>'
+   +'<p>'+t('Paid so far','المدفوع لحد دلوقتي')+': <b>'+fm(paid)+' '+cur()+'</b> · '+t('Remaining with the customer','المتبقي على العميل')+': <b>'+fm(left)+' '+cur()+'</b></p>'
+   +(left>0?'<label class="chk"><input type="checkbox" id="dkp" checked><span>'+t('I collected the remaining '+fm(left)+' EGP','استلمت الباقي '+fm(left)+' ج.م')+'</span></label>':'')
+   +'<p class="msg err" id="dkm"></p><div class="row"><button class="btn" type="submit">'+t('Yes, delivered','أيوه، اتسلّم')+'</button><button class="btn ghost" type="button" id="dkc">'+t('Not yet','لسه')+'</button></div></form>';
+  const f=d.querySelector('form'),close=()=>{d.close();d.remove()};
+  f.querySelector('#dkc').onclick=close;d.addEventListener('cancel',close);
+  f.onsubmit=async ev=>{
+    ev.preventDefault();const b=f.querySelector('[type=submit]');b.disabled=true;
+    const box=f.querySelector('#dkp'),collect=box?box.checked:false;
+    const body={status:'done'};if(collect&&left>0)body.paid=o.total;
+    const r=await api('/api/admin/orders/'+o.id,'PATCH',body);
+    if(r.ok){close();done(true)}else{b.disabled=false;d.querySelector('#dkm').textContent=errT((r.j||{}).error||'Error')}
+  };
+  d.showModal();
+}
+function shipFeeDialog(o){
+  const ex=o.extra||{},d=document.createElement('dialog');document.body.appendChild(d);
+  const fee=+((ex.ship||{}).fee)||0, goods=Math.round((o.total-fee)*100)/100;
+  d.innerHTML='<form><h3>'+t('Set the shipping','حدد الشحن')+' <span dir="ltr">'+esc(ex.inv||'')+'</span></h3>'
+   +'<p>'+t('You can set the shipping at any time, even before it ships. The total and the remaining on delivery follow it.','تقدر تحدد الشحن في أي وقت، حتى قبل ما يتشحن. الإجمالي والباقي عند الاستلام بيتحركوا معاه.')+'</p>'
+   +((ex.ship||{}).region==='post'?'<p><b>'+t('The customer chose: ','العميل اختار: ')+((ex.ship||{}).post==='branch'?t('pick up from the post office','استلام من مكتب البريد'):t('delivery to the door','توصيل للباب'))+'</b></p>':'')
+   +'<p>'+t('The products','المنتجات')+': <b>'+fm(goods)+' '+cur()+'</b></p>'
+   +'<label><span>'+t('Shipping price','سعر الشحن')+'</span><input name="fee" type="number" min="0" step="any" dir="ltr" value="'+(fee||'')+'" required></label>'
+   +'<p>'+t('New total','الإجمالي الجديد')+': <b id="sfTot">'+fm(goods+fee)+'</b> '+cur()+' · '+t('Remaining on delivery','الباقي عند الاستلام')+': <b id="sfRem">'+fm(Math.max(0,goods+fee-(+(ex.paid)||0)))+'</b> '+cur()+'</p>'
+   +'<p class="msg err" id="sfm"></p><div class="row"><button class="btn" type="submit">'+t('Save','حفظ')+'</button><button class="btn ghost" type="button" id="sfc">'+t('Cancel','إلغاء')+'</button></div></form>';
+  const f=d.querySelector('form'),inp=f.fee;
+  inp.oninput=()=>{const v=+inp.value||0;d.querySelector('#sfTot').textContent=fm(goods+v);d.querySelector('#sfRem').textContent=fm(Math.max(0,goods+v-(+(ex.paid)||0)))};
+  const close=()=>{d.close();d.remove()};
+  d.querySelector('#sfc').onclick=close;d.addEventListener('cancel',()=>d.remove());
+  f.onsubmit=async ev=>{
+    ev.preventDefault();const b=f.querySelector('[type=submit]');b.disabled=true;
+    const r=await api('/api/admin/orders/'+o.id,'PATCH',{shipFee:inp.value});
+    if(r.ok){close();afterSave()}else{b.disabled=false;d.querySelector('#sfm').textContent=errT(r.j.error||'Error')}
+  };
+  d.showModal();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.shipfee)shipFeeDialog(ST.orders.find(o=>o.id===b.dataset.shipfee));
+  if(b.dataset.label)hkShippingLabel(ST.orders.find(o=>o.id===b.dataset.label));
+  if(b.dataset.pdf)invoicePdf(ST.orders.find(o=>o.id===b.dataset.pdf),b);
+  if(b.dataset.pay)payDialog(ST.orders.find(o=>o.id===b.dataset.pay),false,ok=>{if(ok)afterSave()});
+  if(b.dataset.del)askDelete(b.dataset.del);
+  if(b.dataset.receipt)uploadReceipt(ST.orders.find(o=>o.id===b.dataset.receipt));
+  if(b.dataset.details)hkOrderDialog(ST.orders.find(o=>o.id===b.dataset.details));
+});
+
+</script></body></html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><base href="/-/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Account | Hook</title>
+<link rel="stylesheet" href="style.css?v=117"><link rel="canonical" href="https://hook-agency-eg.github.io/-/login/"></head><body>
+<main>
+<section class="phero"><div class="wrap"><span class="script" data-ar="حسابك">Your account</span><h1 data-ar="الدخول">Sign in</h1></div></section>
+<section style="padding-top:20px"><div class="wrap" id="box"></div></section>
+</main><script src="config.js?v=117"></script><script src="seed.js?v=117"></script><script src="app.js?v=117"></script>
+<script>
+let mode=new URLSearchParams(location.search).get('new')?'register':'login',pend=null,FG='';
+const NOSRV=()=>t('Cannot reach the server. Check the Apps Script link in config.js.','مش قادر يتصل بالسيرفر. اتأكد من رابط Apps Script في config.js.');
+async function call(url,d){let r,j=null;try{r=await post(url,d);j=await r.json()}catch(x){}return{ok:!!(r&&r.ok),j:j}}
+function gsi(){return new Promise(r=>{if(window.google&&google.accounts)return r();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=s.onerror=()=>r();document.head.appendChild(s)})}
+async function drawGoogle(){
+  await gsi();const box=$('gbtn');if(!box||!(window.google&&google.accounts&&google.accounts.id))return;
+  google.accounts.id.initialize({client_id:window.HOOK_GOOGLE_ID,callback:onGoogle});
+  google.accounts.id.renderButton(box,{theme:'outline',size:'large',shape:'pill',text:'continue_with',width:Math.min(340,box.clientWidth||340),locale:ar()?'ar':'en'});
+}
+async function onGoogle(resp){
+  const e=$('err');if(e)e.textContent=t('Signing you in...','بيسجّل دخولك...');
+  const x=await call('/api/google',{credential:resp.credential,lang:ar()?'ar':'en',remember:true});
+  if(!x.j){if(e)e.textContent=NOSRV();return}
+  if(x.ok)done(x.j.user);else if(e)e.textContent=errT(x.j.error||'Error');
+}
+function done(user){const nx=new URLSearchParams(location.search).get('next')||'';if(/^(?:[\w-]+\.html|\/-\/[\w-]+\/)([?#][\w=&%#.-]*)?$/.test(nx)){location.href=nx;return}location.href=(user.role==='admin'||user.role==='staff')?adminHome(user):'/-/'}
+function draw(){
+  const b=$('box');
+  /* already signed in and sent here to come back to a page: go straight back, no detour through the
+     account card, so the round trip from checkout lands on the same step it left */
+  if(ME){const nx=new URLSearchParams(location.search).get('next')||'';
+    if(/^(?:[\w-]+\.html|\/-\/[\w-]+\/)([?#][\w=&%#.-]*)?$/.test(nx)){location.replace(nx);return}}
+  if(ME){b.innerHTML='<div class="card" style="max-width:560px"><h3>'+esc(ME.name||ME.username)+'</h3><p>'+esc(ME.email)+'</p><div class="btns" style="margin-top:18px"><a class="btn" href="/-/account/">'+t('Account settings','إعدادات الحساب')+'</a>'+(ME.role==='admin'?'<a class="btn ghost" href="/-/dashboard/">'+t('Dashboard','لوحة التحكم')+'</a>':'')+'<button class="btn ghost" id="out">'+t('Log out','تسجيل الخروج')+'</button></div></div>';
+    $('out').onclick=async()=>{await post('/api/logout',{});location.reload()};return}
+  if(pend){
+    b.innerHTML='<form class="card" id="cf"><h3>'+t('Check your email','شوف إيميلك')+'</h3><p>'+t('We sent a 6-digit code to ','بعتنالك كود من 6 أرقام على ')+'<b dir="ltr">'+esc(pend.hint)+'</b></p><label><span>'+t('Code','الكود')+'</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required autofocus></label><button class="btn" type="submit">'+t('Confirm','تأكيد')+'</button><button class="btn ghost" type="button" id="bk">'+t('Back','رجوع')+'</button><p class="msg err" id="err"></p></form>';
+    $('bk').onclick=()=>{pend=null;draw()};
+    $('cf').onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('button[type=submit]'),tx=btn.textContent;btn.disabled=true;btn.textContent='...';
+      const x=await call('/api/login2',{pending:pend.token,code:e.target.code.value,remember:pend.remember});btn.disabled=false;btn.textContent=tx;
+      if(!x.j){$('err').textContent=NOSRV();return}if(x.ok)done(x.j.user);else $('err').textContent=errT(x.j.error||'Error')};
+    return}
+  /* ---------- a forgotten password ----------
+     One answer for everyone: the page says the same thing whether that email is on the shop or not, so this form
+     can never be used to find out who has an account. The code is 6 digits, works once, and lasts 15 minutes. */
+  if(mode==='forgot'){
+    b.innerHTML='<form class="card" id="ff" style="max-width:560px"><h3>'+t('Forgot your password?','نسيت الباسورد؟')+'</h3>'
+     +'<p>'+t('Write your email and we will send you a code to set a new password.','اكتب إيميلك وإحنا هنبعتلك كود تحدد بيه باسورد جديد.')+'</p>'
+     +'<label><span>'+t('Email','الإيميل')+'</span><input name="email" type="email" dir="ltr" required autocomplete="email" autofocus></label>'
+     +'<button class="btn" type="submit">'+t('Send me the code','ابعتلي الكود')+'</button>'
+     +'<button class="btn ghost" type="button" id="fb">'+t('Back','رجوع')+'</button>'
+     +'<p class="msg err" id="err"></p></form>';
+    $('fb').onclick=()=>{mode='login';draw()};
+    $('ff').onsubmit=async e=>{
+      e.preventDefault();
+      const btn=e.target.querySelector('button[type=submit]'),tx=btn.textContent;btn.disabled=true;btn.textContent='...';
+      const em=String(e.target.email.value||'').trim();
+      const x=await call('/api/forgot',{email:em});btn.disabled=false;btn.textContent=tx;
+      if(!x.j){$('err').textContent=NOSRV();return}
+      FG=em;mode='sent';draw();
+    };
+    return;
+  }
+  if(mode==='sent'){
+    b.innerHTML='<div class="card" style="max-width:560px"><h3>'+t('Check your email','شوف إيميلك')+'</h3>'
+     +'<p>'+t('If this email is on Hook, a new password is on its way to ','لو الإيميل ')+'<b dir="ltr">'+esc(FG)+'</b>'+t('. Sign in with it, and Hook will ask you to change it at once.',' على هوك، يبقى بعتنالك باسورد جديد. ادخل بيه، وهوك هيطلب منك تغيّره على طول.')+'</p>'
+     +'<p class="hint">'+t('Nothing arrived? Check the spam folder, or write to us on WhatsApp.','مجاش حاجة؟ بص في السبام، أو كلّمنا على واتساب.')+'</p>'
+     +'<button class="btn" type="button" id="sb">'+t('Back to signing in','رجوع للدخول')+'</button></div>';
+    $('sb').onclick=()=>{mode='login';draw()};
+    return;
+  }
+  const reg=mode==='register';
+  b.innerHTML='<form class="card" id="af"><div class="tabs"><button type="button" data-m="login" aria-pressed="'+!reg+'">'+t('Sign in','دخول')+'</button><button type="button" data-m="register" aria-pressed="'+reg+'">'+t('Create account','اعمل حساب')+'</button></div>'
+   +(window.HOOK_GOOGLE_ID&&!IN_APP?'<div class="gwrap" id="gbtn"></div><div class="or"><span>'+t('or','أو')+'</span></div>':'')
+   +(reg?'<label><span>'+t('Username','اسم المستخدم')+'</span><input name="username" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+"></label><label><span>'+t('Email','الإيميل')+'</span><input name="email" type="email" autocomplete="email" required></label>'
+        :'<label><span>'+t('Username or email','اسم المستخدم أو الإيميل')+'</span><input name="id" autocomplete="username" required></label>')
+   +'<label><span>'+t('Password','الباسورد')+'</span><input name="password" type="password" autocomplete="'+(reg?'new-password':'current-password')+'" required minlength="'+(reg?8:1)+'"'+(reg?' oninput="pwHint(this.value)"':'')+'></label>'
+   +(reg?'<p class="hint" id="pwhint">'+t('The password must be at least 8 characters.','الباسورد لازم يكون 8 حروف على الأقل.')+'</p>'
+        +'<label><span>'+t('Confirm the password','تأكيد الباسورد')+'</span><input name="password2" type="password" autocomplete="new-password" required minlength="8" oninput="pwMatch(this)"></label>'
+        +'<p class="hint" id="pwm"></p>':'')
+   +(!reg?'<p style="text-align:end;margin:-4px 0 10px"><button type="button" class="linkbtn" id="fgt">'+t('Forgot your password?','نسيت الباسورد؟')+'</button></p>':'')
+   +'<label class="chk"><input type="checkbox" name="remember" checked><span>'+t('Keep me signed in','خليني مسجّل دخول')+'</span></label>'
+   +'<button class="btn" type="submit">'+(reg?t('Create account','اعمل الحساب'):t('Sign in','دخول'))+'</button><p class="msg err" id="err"></p></form>';
+  if(window.HOOK_GOOGLE_ID&&!IN_APP)drawGoogle();
+  b.querySelector('.tabs').onclick=e=>{const x=e.target.closest('button');if(x){mode=x.dataset.m;draw()}};
+  const fg=$('fgt');if(fg)fg.onclick=()=>{mode='forgot';draw()};
+  $('af').onsubmit=async e=>{
+    e.preventDefault();const d=Object.fromEntries(new FormData(e.target));d.remember=e.target.remember.checked;if(reg)d.lang=ar()?'ar':'en';
+    /* the two passwords must be the same, and the rule is checked here before anything is sent */
+    if(reg){
+      if(String(d.password||'').length<8){$('err').textContent=t('The password must be at least 8 characters.','الباسورد لازم يكون 8 حروف على الأقل.');return}
+      if(String(d.password||'')!==String(d.password2||'')){$('err').textContent=t('The two passwords are not the same.','الباسورد مش متطابق في الخانتين.');return}
+      delete d.password2;
+    }
+    const btn=e.target.querySelector('button.btn[type=submit]'),txt=btn.textContent;btn.disabled=true;btn.textContent='...';$('err').textContent='';
+    const x=await call(reg?'/api/register':'/api/login',d);btn.disabled=false;btn.textContent=txt;
+    if(!x.j){$('err').textContent=NOSRV();return}
+    if(x.ok&&x.j.twofa){pend={token:x.j.pending,hint:x.j.hint,remember:d.remember};draw();return}
+    if(x.ok&&reg){welcome(x.j.user);return}
+    if(x.ok&&x.j.must){mustChange(x.j.user);return}
+    if(x.ok)done(x.j.user);else $('err').textContent=errT(x.j.error||'Error');
+  };
+}
+/* the rule shows while he types: green when it is met, and the second box tells him at once when they differ */
+function pwHint(v){const e=document.getElementById('pwhint');if(!e)return;const ok=String(v||'').length>=8;
+  e.style.color=ok?'#1f9c62':'#c0392b';e.textContent=ok?t('The password is long enough.','الباسورد كفاية.'):t('The password must be at least 8 characters.','الباسورد لازم يكون 8 حروف على الأقل.')}
+function pwMatch(el){const m=document.getElementById('pwm'),f=el.form;if(!m||!f)return;const a=f.password.value||'',b=el.value||'';
+  if(!b){m.textContent='';return}
+  const ok=a===b;m.style.color=ok?'#1f9c62':'#c0392b';m.textContent=ok?t('The two passwords match.','الباسورد متطابق.'):t('The two passwords are not the same.','الباسورد مش متطابق.')}
+/* he signed in with the temporary password: nothing else opens until he sets his own, and the temporary one
+   stops working the moment he does */
+function mustChange(user){
+  const b=$('box');
+  b.innerHTML='<form class="card" id="mc" style="max-width:560px"><h3>'+t('You have to change the password','لازم تغيّر الباسورد')+'</h3>'
+   +'<p>'+t('You signed in with a temporary password. Set your own now, and the temporary one stops working.','إنت داخل بباسورد مؤقت. حدد باسوردك إنت دلوقتي، والمؤقت بيقف على طول.')+'</p>'
+   +'<label><span>'+t('The new password','الباسورد الجديد')+'</span><input name="pw" type="password" autocomplete="new-password" minlength="8" required autofocus></label>'
+   +'<label><span>'+t('Confirm the new password','تأكيد الباسورد الجديد')+'</span><input name="pw2" type="password" autocomplete="new-password" minlength="8" required></label>'
+   +'<p class="hint">'+t('The password must be at least 8 characters.','الباسورد لازم يكون 8 حروف على الأقل.')+'</p>'
+   +'<button class="btn" type="submit">'+t('Save and carry on','احفظ وكمّل')+'</button><p class="msg err" id="mcm"></p></form>';
+  $('mc').onsubmit=async e=>{
+    e.preventDefault();
+    const m=$('mcm'),btn=e.target.querySelector('button[type=submit]');
+    const pw=String(e.target.pw.value||''),pw2=String(e.target.pw2.value||'');
+    if(pw.length<8){m.textContent=t('The password must be at least 8 characters.','الباسورد لازم يكون 8 حروف على الأقل.');return}
+    if(pw!==pw2){m.textContent=t('The two passwords are not the same.','الباسورد مش متطابق في الخانتين.');return}
+    btn.disabled=true;
+    const x=await call('/api/account/pw',{pw:pw});
+    btn.disabled=false;
+    if(!x.j){m.textContent=NOSRV();return}
+    if(!x.ok){m.textContent=errT(x.j.error||'Error');return}
+    done(user);
+  };
+}
+/* the account is made: he reads it, then he carries on. No silent jump to the home page. */
+function welcome(user){
+  const b=$('box');
+  b.innerHTML='<div class="card" style="max-width:560px"><h3>'+t('Your account is ready ✓','تم إنشاء حسابك ✓')+'</h3>'
+   +'<p>'+t('Welcome, ','أهلاً ')+esc(user.name||user.username)+'. '+t('Your orders, your addresses and your invoices stay in your account.','طلباتك وعناوينك وفواتيرك بتتحفظ في حسابك.')+'</p>'
+   +'<div class="btns" style="margin-top:16px"><button class="btn" id="go">'+t('Start shopping','يلا نشتري')+'</button>'
+   +'<a class="btn ghost" href="/-/account/">'+t('My account','حسابي')+'</a></div></div>';
+  const g=$('go');if(g)g.onclick=()=>done(user);
+}
+draw();if(window.AUTH_DONE&&ME)draw();
+document.addEventListener('auth',()=>{if(ME)draw()});document.addEventListener('langchange',draw);
+document.addEventListener('backend',()=>{const e=$('err');if(e&&!e.textContent)e.textContent=t('The backend has no data yet. In Apps Script run setup(), then deploy a new version.','الباك إند لسه فاضي. في Apps Script شغّل setup() وبعدين اعمل Deploy لنسخة جديدة.')});if(window.BACKEND_EMPTY)document.dispatchEvent(new Event('backend'));
+</script></body></html>

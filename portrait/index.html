@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><base href="/-/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portrait materials | Hook</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css?v=117"><link rel="canonical" href="https://hook-agency-eg.github.io/-/portrait/"></head><body>
+<main>
+<section class="phero"><div class="wrap"><span class="script" data-ar="الإدارة">Admin</span><h1 data-ar="خامات البورتريه">Portrait materials</h1>
+<p data-ar="تلات خامات، لكل واحدة صورة موك أب ومكان بتتركب فيه صورة المنتج. بيتظبطوا مرة واحدة وهما اللي بيستخدموا مع كل بورتريه في المتجر.">Three materials. Each one has a mockup photo and the spot where the product photo is drawn on it. Set them once here; every wall portrait in the shop uses them.</p></div></section>
+<section style="padding-top:20px"><div class="wrap" id="dash"><p>…</p></div></section>
+</main><script src="config.js?v=117"></script><script src="seed.js?v=117"></script><script src="app.js?v=117"></script><script src="admin-ui.js?v=117"></script>
+<script>
+/* the picture that is drawn on the mockup while he sets the spot: a real product photo if the shop has one */
+function sampleArt(){
+  const ps=(DB.products||[]).filter(p=>p.img);
+  const own=(DB.products||[]).filter(p=>p.mats&&p.mats.length&&p.img)[0];
+  return (own||ps[ps.length-1]||{}).img||'';
+}
+let MM=[];   /* what is on the screen for the three materials */
+function readMM(){
+  MM=[1,2,3].map(function(n){
+    const tx=DB.texts||{},im=DB.images||{},nm=tx['ptm'+n+'n']||{},ar=tx['ptm'+n+'a']||{};
+    /* the mockup that ships with the site is shown as the current one until he uploads his own */
+    const bi=(window.HOOK_PT_BUILTIN||{})['m'+n]||{img:'',area:null};
+    const a0=String(ar.en||ar.ar||'').split(',').map(Number);
+    const a=(a0.length===4&&a0[2]>0&&a0[3]>0)?a0:(bi.area||[12,12,76,76]);
+    return {n:n,en:nm.en||'',ar:nm.ar||'',img:im['ptm'+n]||bi.img||'',builtin:!im['ptm'+n]&&!!bi.img,x:a[0]||0,y:a[1]||0,w:a[2]>0?a[2]:76,h:a[3]>0?a[3]:76,file:null,blob:''};
+    /* the return above already carries the mockup, the spot and the built-in flag */
+  });
+}
+function cardHTML(m){
+  const id='pt'+m.n;
+  return '<div class="card ptcard" data-n="'+m.n+'">'
+   +'<h3>'+t('Material ','خامة ')+(m.n)+'</h3>'
+   +'<div class="ptcols">'
+     +'<div class="ptside">'
+       +'<label><span>'+t('Name (Arabic)','الاسم (عربي)')+'</span><input data-f="ar" value="'+esc(m.ar)+'" maxlength="40" placeholder="'+t('e.g. Canvas','مثلاً كانفاس')+'"></label>'
+       +'<label><span>'+t('Name (English)','الاسم (إنجليزي)')+'</span><input data-f="en" value="'+esc(m.en)+'" maxlength="40" dir="ltr" placeholder="Canvas"></label>'
+       +'<label class="ptfile"><span>'+t('Mockup photo (the wall / frame the picture sits in)','صورة الموك أب (الحيطة أو البرواز اللي الصورة بتتركب فيه)')+'</span><input type="file" accept="image/png,image/jpeg,image/webp" data-f="file"></label>'
+       +(m.builtin?'<p class="hint">'+t('The mockup that ships with the site is in use. Upload a photo to replace it.','الموك أب اللي جاي مع الموقع شغّال دلوقتي. ارفع صورة لو عايز تغيّره.')+'</p>':'')
+       +'<div class="ptarea"><span class="ptal">'+t('Where the picture sits on the mockup','مكان الصورة على الموك أب')+'</span>'
+         +'<label><span>'+t('From the left','من الشمال')+' %</span><input type="number" min="0" max="95" step="0.5" data-f="x" value="'+m.x+'"></label>'
+         +'<label><span>'+t('From the top','من فوق')+' %</span><input type="number" min="0" max="95" step="0.5" data-f="y" value="'+m.y+'"></label>'
+         +'<label><span>'+t('Width','العرض')+' %</span><input type="number" min="5" max="100" step="0.5" data-f="w" value="'+m.w+'"></label>'
+         +'<label><span>'+t('Height','الطول')+' %</span><input type="number" min="5" max="100" step="0.5" data-f="h" value="'+m.h+'"></label>'
+       +'</div>'
+     +'</div>'
+     +'<div class="ptside"><span class="ptal">'+t('Preview','معاينة')+'</span><div class="ptmock pv" id="'+id+'">'
+       +(m.img||m.blob?'<img class="ptbase" src="'+esc(m.blob||thumb(m.img,900))+'" alt="">':'<div class="ptnone">'+t('Upload the mockup photo first','ارفع صورة الموك أب الأول')+'</div>')
+       +(sampleArt()?'<img class="ptart" src="'+esc(thumb(sampleArt(),700))+'" alt="" style="left:'+m.x+'%;top:'+m.y+'%;width:'+m.w+'%;height:'+m.h+'%">':'')
+     +'</div></div>'
+   +'</div></div>';
+}
+function bind(body){
+  body.querySelectorAll('.ptcard').forEach(function(card){
+    const n=+card.dataset.n,m=MM.filter(x=>x.n===n)[0];
+    card.querySelectorAll('[data-f]').forEach(function(el){
+      const f=el.dataset.f;
+      if(f==='file'){
+        el.onchange=function(){const file=el.files[0];if(!file)return;if(!imgOk(file)){alert(imgBad());el.value='';return}
+          m.file=file;m.blob=URL.createObjectURL(file);ptDraw()};
+        return;
+      }
+      el.oninput=function(){
+        if(f==='x'||f==='y'||f==='w'||f==='h'){m[f]=+el.value||0}
+        else m[f]=el.value;
+        const pv=card.querySelector('.ptmock'),art=pv&&pv.querySelector('.ptart');
+        if(art){art.style.left=m.x+'%';art.style.top=m.y+'%';art.style.width=m.w+'%';art.style.height=m.h+'%'}
+      };
+    });
+  });
+}
+let BODY=null;
+function ptDraw(){
+  const keep=BODY;
+  keep.innerHTML='<div class="card"><h3>'+t('How it works','بيشتغل إزاي')+'</h3>'
+   +'<p>'+t('Upload the mockup photo of each material, then drag the numbers until the picture sits inside the frame. Every wall portrait in the shop then shows the customer photo on that material, and the size he picks sets the price.','ارفع صورة الموك أب لكل خامة، وظبّط الأرقام لحد ما الصورة تبان جوه البرواز. بعد كده كل بورتريه في المتجر بيوري صورة العميل على الخامة دي، والمقاس اللي يختاره هو اللي بيحدد السعر.')+'</p>'
+   +'<p class="hint">'+t('The materials appear on a product when you tick them in the product form, in a section of type "Wall portrait".','الخامات بتظهر على المنتج لما تعلّمها في فورم المنتج، جوه قسم نوعه "بورتريه حائط".')+'</p>'
+   +'<div class="ptgrid">'+MM.map(cardHTML).join('')+'</div>'
+   +'<div class="row" style="margin-top:14px"><button class="btn" type="button" id="pts">'+t('Save the three materials','احفظ الخامات التلاتة')+'</button></div>'
+   +'<p class="msg" id="ptm2"></p>';
+  bind(keep);
+  keep.querySelector('#pts').onclick=save;
+}
+/* the photo goes up the same way the shop's own forms send one: the site's fetch shim turns the file into
+   the base64 body the backend expects, so this works on the live site and on the local mock alike */
+async function upImg(file){
+  const r=await fetch('/api/admin/upload',{method:'POST',body:file});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(errT(j.error||'Bad response'));
+  if(!j.path)throw new Error(t('Upload failed, try again.','الرفع فشل، جرّب تاني.'));
+  return j.path;
+}
+async function save(){
+  const btn=document.getElementById('pts'),msg=document.getElementById('ptm2');
+  btn.disabled=true;msg.className='msg';msg.textContent=t('Saving...','بيحفظ...');
+  try{
+    for(const m of MM){
+      if(m.file){const url=await upImg(m.file);const r=await api('/api/admin/images','PUT',{key:'ptm'+m.n,url:url});
+        if(!r.ok)throw new Error(errT(r.j.error||'Error'));if(r.j.content){DB=r.j.content;cacheDB(DB)}}
+      const area=[m.x,m.y,m.w,m.h].join(',');
+      let r=await api('/api/admin/texts','PUT',{key:'ptm'+m.n+'n',en:m.en,ar:m.ar});
+      if(!r.ok)throw new Error(errT(r.j.error||'Error'));if(r.j.content){DB=r.j.content;cacheDB(DB)}
+      r=await api('/api/admin/texts','PUT',{key:'ptm'+m.n+'a',en:area,ar:area});
+      if(!r.ok)throw new Error(errT(r.j.error||'Error'));if(r.j.content){DB=r.j.content;cacheDB(DB)}
+      m.file=null;
+    }
+    msg.className='msg ok';msg.textContent=t('Saved. The shop uses them from now on.','اتحفظوا. المتجر بيستخدمهم من دلوقتي.');
+    readMM();ptDraw();
+    const m2=document.getElementById('ptm2');if(m2){m2.className='msg ok';m2.textContent=t('Saved. The shop uses them from now on.','اتحفظوا. المتجر بيستخدمهم من دلوقتي.')}
+  }catch(e){msg.className='msg err';msg.textContent=(e&&e.message)||t('Could not save','معرفناش نحفظ')}
+  const b=document.getElementById('pts');if(b)b.disabled=false;
+}
+adminPage('products.edit',function(body){
+  BODY=body;readMM();ptDraw();
+});
+</script></body></html>

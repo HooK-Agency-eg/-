@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><base href="/-/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Custom requests | Hook</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css?v=117"><link rel="canonical" href="https://hook-agency-eg.github.io/-/requests/"></head><body>
+<main>
+<section class="phero phero-sm"><div class="wrap"><span class="script" data-ar="طلباتك الخاصة">Made for you</span><h1 data-ar="الطلبات الخاصة">Custom requests</h1></div></section>
+<section class="rqsec"><div class="wrap rqpage" id="rq"></div></section>
+</main><script src="config.js?v=117"></script><script src="seed.js?v=117"></script><script src="app.js?v=117"></script><script src="admin-ui.js?v=117"></script><script src="custom.js"></script>
+<script>
+/* customers see their own requests; the team (with the "requests" permission) sees everybody's and can answer */
+let ITEMS=[],SEL='',FILTER='open',TEAM=false,poll=null,CANFILES=false;
+const SN={new:['Received','اتستلم'],review:['Under review','بنراجعه'],quote:['Price offer ready','عرض السعر جاهز'],work:['In progress','جاري التنفيذ'],done:['Done','خلص'],cancelled:['Cancelled','اتلغى']};
+const stName=s=>t(...(SN[s]||[s,s]));
+const when=s=>{try{const d=new Date(s);if(!d||isNaN(d))return '';const p=n=>String(n).padStart(2,'0'),h=d.getHours(),h12=h%12||12,AR=(typeof ar==='function')?ar():true;return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' \u00B7 '+p(h12)+':'+p(d.getMinutes())+(h<12?(AR?' \u0635':' AM'):(AR?' \u0645':' PM'))}catch(e){return ''}};
+/* only the owner's own account gets the delete; the server refuses it for anyone else anyway */
+const ownerAcc=()=>!!(ME&&ME.role==='admin');
+async function load(){
+  const r=await post(TEAM?'/api/admin/requests':'/api/account/requests',{}),j=await r.json().catch(()=>({}));
+  if(r.ok){ITEMS=j.items||[];if(j.canFiles!==undefined)CANFILES=!!j.canFiles}return r.ok;
+}
+function shownItems(){return ITEMS.filter(x=>!TEAM||FILTER==='all'||(FILTER==='open'?!['done','cancelled'].includes(x.status):x.status===FILTER))}
+const bd=s=>s.replace(/(\d[\d.,]*\s?%)/g,'<bdi dir="ltr">$1</bdi>');
+function fitList(){
+  const l=document.querySelector('.rqlist');if(!l)return;
+  l.style.maxHeight='';
+  const k=l.children;if(!k||k.length<5)return;
+  const gap=parseFloat(getComputedStyle(l).rowGap)||8;
+  const h=k[4].offsetTop-k[0].offsetTop-gap;
+  if(h>0)l.style.maxHeight=Math.round(h)+'px';
+}
+let fitT=null;addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(fitList,150)});
+function emptyState(){
+  const ic='<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="M4 7.5 12 12l8-4.5"/><path d="M12 12v9"/></svg>';
+  return '<div class="card rqempty">'+ic
+   +(TEAM?'<p>'+t('No requests in this filter.','مفيش طلبات في الفلتر ده.')+'</p><p class="rqe-sub">'+t('Try another filter.','جرّب فلتر تاني.')+'</p>'
+          :'<p>'+t('You have no custom requests yet. Open a section in the shop and press "Request it".','لسه معملتش طلبات خاصة. افتح قسم في المتجر واضغط "اطلب دلوقتي".')+'</p><p style="margin-top:12px"><a class="btn" href="/-/shop/">'+t('Go to the shop','روح للمتجر')+'</a></p>')
+   +'</div>';
+}
+function draw(){
+  const box=$('rq');
+  if(!ME){box.innerHTML='<div class="card"><p>'+t('Sign in to see your requests.','سجّل دخولك عشان تشوف طلباتك.')+'</p><p style="margin-top:14px"><a class="btn" href="/-/login/?next=/-/requests/">'+t('Sign in','تسجيل الدخول')+'</a></p></div>';return}
+  const list=shownItems();if(!SEL||!ITEMS.some(x=>x.id===SEL))SEL=(list[0]||{}).id||'';
+  const cur_=ITEMS.find(x=>x.id===SEL);
+  const shopCats=cats('shop').filter(c=>c.custom&&c.custom.on&&(isTeam()||!catHidden(c,'shop')));
+  const cnt=f=>ITEMS.filter(x=>f==='all'?true:(f==='open'?!['done','cancelled'].includes(x.status):x.status===f)).length;
+  const tab=(k,label,short)=>'<button type="button" class="'+(short?'f-short':'')+'" data-f="'+k+'" aria-pressed="'+(k===FILTER)+'">'+esc(label)+'<i class="cnt">'+cnt(k)+'</i></button>';
+  box.innerHTML=(!TEAM&&shopCats.length?'<div class="btns" style="margin-bottom:14px">'+shopCats.map(c=>'<button class="btn ghost" type="button" data-new="'+esc(c.id)+'">+ '+esc(L(c.custom.title)||L(c.name))+'</button>').join('')+'</div>':'')
+   +(TEAM?'<div class="tabs">'+tab('open',t('Open','المفتوحة'),1)+tab('all',t('All','الكل'),1)+'<span class="tsep"></span>'+Object.keys(SN).map(k=>tab(k,stName(k),0)).join('')+'</div>':'')
+   +(list.length?'<div class="rqwrap"><div class="card rqlistcard"><div class="rqlist">'+list.map(x=>{
+      const n=x.msgs.length,msgTxt=(typeof ar==='function'&&ar())?(n===2?'رسالتين':n+' '+(n===1?'رسالة':'رسايل')):(n+' '+(n===1?'message':'messages'));
+      return '<button type="button" class="rqi'+(x.id===SEL?' on':'')+'" data-id="'+x.id+'">'
+       +'<span class="rqi-top"><span class="rst '+x.status+'">'+esc(stName(x.status))+'</span><span class="rqi-when"><bdi dir="ltr">'+esc(when(x.upd))+'</bdi></span></span>'
+       +'<b>'+esc(x.data.title||L(x.data.catName)||'')+'</b>'
+       +'<small>'+esc(TEAM?x.username:(x.data.company||''))+(TEAM&&x.data.company?' · '+esc(x.data.company):'')+(TEAM||x.data.company?' · ':'')+msgTxt+'</small>'
+       +'</button>'}).join('')+'</div></div><div id="rqd">'+(cur_?detail(cur_):'')+'</div></div>'
+     :emptyState());
+  const ch=document.querySelector('.chat');if(ch)ch.scrollTop=ch.scrollHeight;
+  requestAnimationFrame(fitList);
+  /* this page re-renders itself (poll + every click): skip the site's scroll-reveal so nothing flashes or stays hidden */
+  box.querySelectorAll('.card,.tabs').forEach(el=>{el.dataset.w='1'});
+}
+function detail(x){
+  const d=x.data||{},files=d.files||[];
+  const pct=Math.max(0,Math.min(100,+d.progress||0));
+  const fileIco='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
+  let h='<div class="card rqhead">'
+   +'<div class="rqh-top"><span class="rst '+x.status+'">'+esc(stName(x.status))+'</span>'
+   +'<b class="rqh-t">'+esc(d.title||L(d.catName)||'')+'</b>'
+   +(ownerAcc()?'<button class="btn ghost sm del" type="button" data-qdel="'+esc(x.id)+'">'+t('Delete','احذف')+'</button>':'')
+   +'</div><div class="rqh-meta">'
+   +(d.catName?'<span>'+esc(L(d.catName))+'</span>':'')
+   +'<span><bdi dir="ltr">'+esc(when(x.at))+'</bdi></span>'
+   +(TEAM?'<span>'+t('Customer','العميل')+': <b>'+esc(x.username)+'</b>'+(d.phone?' · <a href="tel:+'+esc(d.phone)+'" dir="ltr">+'+esc(d.phone)+'</a>':'')+'</span>':'')
+   +(d.orderId?'<span>'+t('Order','الطلب')+' <bdi dir="ltr">'+esc(d.inv||'')+'</bdi> · <a href="/-/orders/">'+(TEAM?t('Open orders','افتح الطلبات'):t('My orders','طلباتي'))+'</a></span>':'')
+   +'</div></div>';
+
+  h+='<div class="card rqcard rqprog"><div class="pbar" title="'+pct+'%"><i style="width:'+pct+'%"></i></div>'
+   +'<div class="rqprog-nums"><span>'+t('Progress','التقدم')+' <b><bdi dir="ltr">'+pct+'%</bdi></b></span>'
+   +(d.price?'<span>'+t('Price','السعر')+' <b>'+fm(d.price)+' '+cur()+'</b></span>':'')
+   +'</div>'
+   +(d.eta?'<div class="rqinfo"><span><b>'+t('Time to finish','مدة التنفيذ')+'</b> <span dir="auto">'+esc(d.eta)+'</span></span><span><b>'+t('Shipping time','وقت الشحن')+'</b> '+esc(etaTxt())+'</span></div>':'')
+   +(d.note?'<p class="rqnote">'+esc(d.note)+'</p>':'')
+   +'</div>';
+
+  h+=(!TEAM&&x.status==='quote'&&+d.price>0&&!d.orderId?'<div class="paybox"><b>'+t('Our price offer: ','عرض السعر: ')+fm(d.price)+' '+cur()+'</b><p>'+t('Accept it and it becomes an order with an invoice, and we start right away. Questions first? Ask in the chat below.','وافق عليه ويتحوّل لطلب بفاتورة ونبدأ على طول. عندك سؤال الأول؟ اسأل في الشات تحت.')+'</p><button class="btn" type="button" id="accept">✓ '+t('Accept the offer','موافق على العرض')+'</button><p class="msg" id="acmsg"></p></div>':'');
+  h+=(!TEAM&&d.orderId?payBox({id:d.orderId,total:+d.price}):'');
+
+  if(d.company||d.logo||d.details||d.purpose||(d.form&&d.form.length)){
+    h+='<div class="card rqcard">';
+    if(d.company||d.logo)h+='<div class="rqco">'+(d.logo?'<img src="'+esc(thumb(d.logo,200))+'" alt="" data-big="'+esc(d.logo)+'">':'')+'<b>'+esc(d.company||'')+'</b></div>';
+    if(d.details)h+='<div class="rqsec"><h3>'+t('Details','التفاصيل')+'</h3><p>'+esc(d.details)+'</p></div>';
+    if(d.purpose)h+='<div class="rqsec"><h3>'+t('What it is for','الغرض منه')+'</h3><p>'+esc(d.purpose)+'</p></div>';
+    if(d.form&&d.form.length)h+='<div class="rqsec"><h3>'+t('What he filled in','اللي كتبه في الطلب')+'</h3><table class="spect">'+d.form.map(f=>'<tr><td>'+esc(L(f.q))+'</td><td>'+esc(f.a)+'</td></tr>').join('')+'</table></div>';
+    h+='</div>';
+  }
+
+  if(d.att&&d.att.length){
+    h+='<div class="card rqcard"><h3 class="rqh3">'+t('Files he sent','الملفات اللي بعتها')+'</h3><div class="rqfiles">'
+     +d.att.map(a=>'<div class="rqfile"><span class="rqf-i">'+fileIco+'</span><span class="rqf-n"><b>'+esc(a.name)+'</b><i>'+esc(a.mime||t('file','ملف'))+' · '+Math.max(1,Math.round((+a.size||0)/1024))+' KB</i></span>'
+       +(a.url?'<a class="btn ghost sm" href="'+esc(a.url)+'" target="_blank" rel="noopener" download="'+esc(a.name)+'">'+t('Download the original','نزّل الأصل')+'</a>':(TEAM?'<small class="rqf-no">'+t('You are not allowed to download request files','مش مسموح لك تنزّل ملفات الطلبات')+'</small>':''))
+     +'</div>').join('')+'</div></div>';
+  }
+
+  if(files.length){
+    h+='<div class="card rqcard"><h3 class="rqh3">'+t('Pieces','القطع')+'</h3><div class="rqimgs">'+files.map(f=>'<figure><img src="'+esc(thumb(f.img,240))+'" alt="" data-big="'+esc(f.img)+'"><figcaption>× '+f.qty+(f.size?' · '+esc(f.size):'')+'</figcaption></figure>').join('')+'</div>'
+     +'<p class="rqsum">'+t('Total pieces','عدد القطع')+': <b>'+files.reduce((a,f)=>a+(+f.qty||0),0)+'</b></p></div>';
+  }
+
+  if(TEAM){
+    h+='<div class="card rqcard rqadmin"><h3 class="rqh3">'+t('Manage this request','إدارة الطلب')+'</h3><div class="admbox">'
+     +'<label><span>'+t('Status','الحالة')+'</span><select id="a-st">'+Object.keys(SN).map(k=>'<option value="'+k+'"'+(k===x.status?' selected':'')+'>'+esc(stName(k))+'</option>').join('')+'</select></label>'
+     +'<label><span>'+t('Progress %','التقدم %')+'</span><input id="a-pr" type="number" min="0" max="100" value="'+pct+'"></label>'
+     +'<label><span>'+t('Price EGP','السعر بالجنيه')+'</span><input id="a-pc" type="number" min="0" step="any" value="'+(d.price||'')+'"></label>'
+     +'<label><span>'+t('Time to finish (the customer sees it)','مدة التنفيذ (العميل بيشوفها)')+'</span><input id="a-eta" maxlength="60" value="'+esc(d.eta||'')+'" placeholder="'+t('for example: 10 working days','مثال: 10 أيام عمل')+'"></label>'
+     +'<label class="wide"><span>'+t('Note the customer sees','ملاحظة العميل بيشوفها')+'</span><textarea id="a-nt" rows="2">'+esc(d.note||'')+'</textarea></label>'
+     +'</div><div class="admfoot"><button class="btn" type="button" id="a-save">'+t('Save and notify the customer','احفظ وبلّغ العميل')+'</button><p class="msg" id="a-msg"></p></div></div>';
+  }
+
+  h+='<div class="card rqcard rqchat"><h3 class="rqh3">'+t('Chat','الشات')+'</h3><div class="chat">'
+   +(x.msgs.length?x.msgs.map(m=>'<div class="msg-b '+(m.by==='a'?'a':'c')+'"><small>'+esc(m.by==='a'?(m.name||'Hook'):(m.name||x.username))+' · <bdi dir="ltr">'+esc(when(m.at))+'</bdi></small>'+bd(esc(m.text||''))+(m.img?'<img src="'+esc(thumb(m.img,400))+'" alt="" data-big="'+esc(m.img)+'">':'')+'</div>').join(''):'<p class="rqchat-empty">'+t('Write to us here, the team will answer you here.','اكتبلنا هنا، والفريق هيرد عليك هنا.')+'</p>')
+   +'</div>'
+   +(x.status==='cancelled'?'':'<form class="chatform" id="cf"><label class="btn ghost sm" style="cursor:pointer" title="'+t('Add a photo','ضيف صورة')+'">📷<input type="file" id="cimg" accept="image/png,image/jpeg,image/webp" hidden></label><textarea id="ctext" rows="1" maxlength="2000" placeholder="'+t('Write a message...','اكتب رسالة...')+'"></textarea><button class="btn sm">'+t('Send','ابعت')+'</button></form><p class="msg" id="cmsg"></p>')
+   +'</div></div>';
+  return h;
+}
+/* deleting a request: a second, separate tap on purpose, and it says it cannot be undone */
+function askDelete(id){
+  const x=ITEMS.filter(i=>i.id===id)[0]||{},d=x.data||{},name=d.title||L(d.catName)||id;
+  let g=document.getElementById('qdlg');
+  if(!g){g=document.createElement('dialog');g.id='qdlg';g.className='redlg';document.body.appendChild(g)}
+  g.innerHTML='<h3>'+t('Delete this request for good?','تحذف الطلب ده خالص؟')+'</h3>'
+   +'<p>'+t('Request ','الطلب ')+'<b>'+esc(name)+'</b>'+t(' will be gone from here, from the list and from the team\'s requests, with its chat and its files. This cannot be undone.',' هيختفي من هنا ومن القايمة ومن طلبات الفريق، ومعاه الشات والملفات. الخطوة دي مش هينفع ترجعها.')+'</p>'
+   +'<p class="msg err" id="delm"></p><div class="row"><button class="btn" type="button" id="delyes">'+t('Yes, delete it','احذفه نهائي')+'</button><button class="btn ghost" type="button" id="delno">'+t('Keep it','سيبه')+'</button></div>';
+  const close=()=>{try{g.close()}catch(e){g.removeAttribute('open')}};
+  g.querySelector('#delno').onclick=close;
+  g.querySelector('#delyes').onclick=async ev=>{const b=ev.currentTarget,m=g.querySelector('#delm');b.disabled=true;m.className='msg';m.textContent=t('Deleting...','بيحذف...');
+    try{const r=await fetch('/api/account/requests/delete',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({id:id})}),j=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(errT(j.error||'Error'));
+      ITEMS=ITEMS.filter(i=>i.id!==id);if(SEL===id)SEL='';
+      try{if(location.hash)history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+      close();draw()}
+    catch(err){b.disabled=false;m.className='msg err';m.textContent=err.message}};
+  if(!g.open){try{g.showModal()}catch(e){g.setAttribute('open','')}}
+}
+async function sendMsg(img){
+  const x=ITEMS.find(i=>i.id===SEL),tx=$('ctext');if(!x)return;const text=tx?tx.value.trim():'';if(!text&&!img)return;
+  const m=$('cmsg');if(m){m.className='msg';m.textContent=t('Sending...','بيتبعت...')}
+  const r=await post(TEAM?'/api/admin/requests/'+x.id+'/msg':'/api/account/requests/msg',{id:x.id,text,img:img||''}),j=await r.json().catch(()=>({}));
+  if(r.ok){Object.assign(x,j.item);draw()}else if(m){m.className='msg err';m.textContent=errT(j.error||'Error')}
+}
+document.addEventListener('click',async e=>{
+  const it=e.target.closest('.rqi');if(it){SEL=it.dataset.id;history.replaceState(null,'','#'+SEL);draw();const dd=$('rqd');if(dd&&dd.getBoundingClientRect().top<70)dd.scrollIntoView({block:'start',behavior:'smooth'});return}
+  const f=e.target.closest('[data-f]');if(f){FILTER=f.dataset.f;SEL='';draw();return}
+  const nw=e.target.closest('[data-new]');if(nw){openRequest(nw.dataset.new);return}
+  const bg=e.target.closest('[data-big]');if(bg&&window.zopen){zopen(bg.dataset.big,'',false);return}
+  const qd=e.target.closest('[data-qdel]');if(qd){askDelete(qd.dataset.qdel);return}
+  if(e.target.id==='accept'){
+    const x=ITEMS.find(i=>i.id===SEL),m=$('acmsg');if(!x||!confirm(t('Accept the offer of ','توافق على عرض ')+fm(x.data.price)+' '+cur()+'?'))return;e.target.disabled=true;m.className='msg';m.textContent=t('Sending...','بيتبعت...');
+    const r=await post('/api/account/requests/accept',{id:x.id}),j=await r.json().catch(()=>({}));
+    if(r.ok){Object.assign(x,j.item);draw()}else{e.target.disabled=false;m.className='msg err';m.textContent=errT(j.error||'Error')}
+    return;
+  }
+  if(e.target.id==='a-save'){
+    const x=ITEMS.find(i=>i.id===SEL),m=$('a-msg');m.className='msg';m.textContent=t('Saving...','بيحفظ...');
+    const r=await fetch('/api/admin/requests/'+x.id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({status:$('a-st').value,progress:$('a-pr').value,price:$('a-pc').value,note:$('a-nt').value,eta:$('a-eta').value})}),j=await r.json().catch(()=>({}));
+    if(r.ok){Object.assign(x,j.item);draw()}else{m.className='msg err';m.textContent=errT(j.error||'Error')}
+  }
+});
+document.addEventListener('submit',e=>{if(e.target.id==='cf'){e.preventDefault();sendMsg('')}});
+document.addEventListener('change',async e=>{
+  if(e.target.id!=='cimg'||!e.target.files[0])return;const m=$('cmsg');m.className='msg';m.textContent=t('Uploading the photo...','بيرفع الصورة...');
+  try{const p=TEAM?await adminUp(e.target.files[0]):await custUpload(e.target.files[0]);await sendMsg(p)}catch(x){m.className='msg err';m.textContent=x.message}
+});
+async function adminUp(file){const r=await fetch('/api/admin/upload',{method:'POST',body:file}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(errT(j.error||'Bad response'));return j.path}
+async function start(){
+  TEAM=can('requests.manage');
+  /* the team works from this page too, so it carries the same menu as the rest of the panel */
+  if(TEAM&&typeof adminNav==='function'&&!document.querySelector('.anav')){
+    const main=document.querySelector('main'),sec=document.querySelector('.rqsec');
+    if(main&&sec){const box=document.createElement('div');box.className='wrap';box.innerHTML=adminNav();main.insertBefore(box,sec)}
+  }if(location.hash.length>1)SEL=location.hash.slice(1);
+  if(ME){await load()}
+  if(TEAM&&SEL){const x=ITEMS.find(i=>i.id===SEL);if(x&&['done','cancelled'].includes(x.status))FILTER='all'}
+  draw();
+  clearInterval(poll);if(ME)poll=setInterval(async()=>{if(document.hidden||document.activeElement&&document.activeElement.id==='ctext'&&$('ctext').value)return;const keep=$('a-nt')&&document.activeElement&&document.activeElement.closest('.admbox');if(keep)return;if(await load())draw()},20000);
+}
+/* the page says it is working from the first moment: the requests call takes a few seconds on a busy shop,
+   and an empty page for that long reads as a broken page */
+$('rq').innerHTML='<div class="card aloading" role="status" aria-live="polite"><p style="opacity:.85">'+t('Loading your requests…','بنجهب طلباتك…')+'</p></div>';
+if(window.AUTH_DONE)start();else document.addEventListener('auth',start);
+document.addEventListener('langchange',()=>{if(window.AUTH_DONE)draw()});
+</script></body></html>
