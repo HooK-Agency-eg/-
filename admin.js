@@ -54,13 +54,32 @@ const tiersTxt=a=>(a||[]).map(x=>x.q+' = '+x.d+'%').join('\n');
 async function req(url,method,body){try{const r=await fetch(url,{method:method,headers:{'content-type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return{ok:r.ok,j:await jj(r)}}catch(e){return{ok:false,j:{error:'Network error: '+e.message}}}}
 const apply=async j=>{if(j&&j.content){DB=j.content;cacheDB(DB);runHooks()}else await reloadContent();if(window.afterSave)window.afterSave()};
 
-/* images are shrunk before upload so saving is fast */
+/* every picture the panel takes is turned into webp here, in the browser, before it goes up: the site then
+   serves a file a fraction of the size of the photo he picked, and the phone uploads it in a fraction of the
+   time. A png keeps its transparency (webp carries an alpha channel), a small file is left exactly as it is,
+   and if the browser cannot make webp or the result is not smaller, the original goes up untouched. */
 function shrink(file){
-  if(!/^image\/(png|jpeg)$/.test(file.type)||file.size<500000)return Promise.resolve(file);
+  if(!/^image\/(png|jpeg|webp)$/.test(file.type))return Promise.resolve(file);
+  if(file.size<40000)return Promise.resolve(file);
   return new Promise(res=>{const i=new Image(),u=URL.createObjectURL(file);
-    i.onload=()=>{const k=Math.min(1,1600/Math.max(i.width,i.height));URL.revokeObjectURL(u);if(k===1&&file.size<1.5e6)return res(file);
-      const c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.toBlob(b=>res(b||file),file.type,.85)};
+    i.onload=()=>{const k=Math.min(1,1600/Math.max(i.width,i.height));URL.revokeObjectURL(u);
+      const c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);
+      c.getContext('2d').drawImage(i,0,0,c.width,c.height);
+      let done=false;const keep=()=>{if(!done){done=true;res(file)}};
+      try{c.toBlob(b=>{if(!b||b.type!=='image/webp'||b.size>=file.size)return keep();if(!done){done=true;res(b)}},'image/webp',0.82)}catch(e){keep()}
+      setTimeout(keep,6000)};
     i.onerror=()=>res(file);i.src=u});
+}
+/* which folder in Drive an upload belongs in: each editor sets it when it opens */
+let UPKIND='images';
+/* the picture as he picked it is kept next to the webp, when it is small enough to travel in the same request */
+function origOf(file,blob){
+  return new Promise(res=>{
+    if(!blob||blob===file||!file||file.size>4.5e6)return res('');
+    const fr=new FileReader();fr.onerror=()=>res('');
+    fr.onload=()=>{const b=String(fr.result).split(',')[1]||'';res(b.length>6e6?'':b)};
+    fr.readAsDataURL(file);
+  });
 }
 function drawMark(x,W,H,w,done){
   x.save();x.globalAlpha=Math.max(.05,w.opacity/100);const fs=Math.max(14,Math.round(Math.min(W,H)*w.size/100));
@@ -101,7 +120,7 @@ const PMARK=new Map(),VPICK=new Map();
 /* the browser reports how many of the bytes have actually left the machine, so a real percentage exists for
    the transfer itself. What happens on the server after the bytes arrive cannot be measured from here, so
    that part is never drawn as a number: it is its own step with a spinner. */
-function sendUpload(blob,onpct){
+function sendUpload(blob,onpct,meta){
   return new Promise((res,rej)=>{
     const api=window.HOOK_API,xhr=new XMLHttpRequest();
     /* A listener on xhr.upload makes Chrome send a CORS preflight (an OPTIONS request) before the upload.
@@ -126,7 +145,7 @@ function sendUpload(blob,onpct){
         const b64=String(fr.result).split(',')[1]||'';let tok='';
         try{tok=sessionStorage.getItem('hooktok')||localStorage.getItem('hooktok')||''}catch(e){}
         xhr.open('POST',api,true);xhr.setRequestHeader('content-type','text/plain;charset=utf-8');
-        xhr.send(JSON.stringify({route:'/api/admin/upload',method:'POST',body:{b64:b64},token:tok}));
+        xhr.send(JSON.stringify({route:'/api/admin/upload',method:'POST',body:Object.assign({b64:b64},meta||{}),token:tok}));
       };
       fr.readAsDataURL(blob);
     }else{xhr.open('POST','/api/admin/upload',true);xhr.send(blob)}
@@ -168,14 +187,15 @@ function savingToast(){
         draft?{label:t('Bring my data back','\u0631\u062c\u0651\u0639 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a'),run:draft}:null)}
   };
 }
-async function upImage(file,mark,pos){
+async function upImage(file,mark,pos,kind){
   const rec={name:file.name||'image',pct:0,state:'run',msg:''};
   UPLOADS.push(rec);if(UPLOADS.length>40)UPLOADS.shift();PENDING++;
   const card=upCard(file.name||'image',pos);
   try{
     const body=await(mark?burn(file):shrink(file));
+    const k=String(kind||UPKIND||'images'),orig=await origOf(file,body);
     let path='';
-    try{path=(await sendUpload(body,p=>{rec.pct=Math.round(p*100)})).path||''}
+    try{path=(await sendUpload(body,p=>{rec.pct=Math.round(p*100)},{kind:k,origB64:orig||undefined})).path||''}
     catch(err){
       /* nothing left the machine, so the browser's progress channel is the problem: send it the old way, no number */
       if(rec.pct===0){const r=await fetch('/api/admin/upload',{method:'POST',body:body}),j=await jj(r);if(!r.ok)throw new Error(errT(j.error||'Bad response'));path=j.path;rec.pct=100}
@@ -321,6 +341,7 @@ function autoPair(en,ar,multi,enBtnHost,arBtnHost){
   mkb(enBtnHost,ar,en,'ar');mkb(arBtnHost,en,ar,'en');
 }
 function editor(kind,id,seed){
+  UPKIND=kind||'images';
   const rec=id||SINGLE.includes(kind)?find(kind,id):null,it=seed||rec,isNew=!rec;
   const form=document.createElement('form'),h=document.createElement('h3');
   h.textContent=(isNew?t('Add ','إضافة '):t('Edit ','تعديل '))+t(...TITLE[kind]);form.appendChild(h);
@@ -1096,7 +1117,7 @@ function imageEditor(img){
   const send=async body=>{ok.disabled=true;const r=await req('/api/admin/images','PUT',body),j=r.j;
     if(r.ok){await apply(j);dlg.close()}else{msg.className='msg err';msg.textContent=errT(j.error||'Error')}};
   const bgSend=async()=>{dlg.close();const done=savingToast();
-    try{const p=await upImage(picked,false);const r=await req('/api/admin/images','PUT',{key:key,url:p});if(!r.ok)throw new Error(errT(r.j.error||'Error'));await apply(r.j);done.ok()}
+    try{const p=await upImage(picked,false,null,'images');const r=await req('/api/admin/images','PUT',{key:key,url:p});if(!r.ok)throw new Error(errT(r.j.error||'Error'));await apply(r.j);done.ok()}
     catch(err){done.bad(err&&err.message?err.message:String(err),()=>imageEditor(img))}};
   form.onsubmit=e=>{e.preventDefault();if(picked)bgSend();else send({key:key,url:path})};rs.onclick=()=>send({key:key,reset:true});
   row.append(ok,no,rs);form.appendChild(row);dlg.replaceChildren(form);dlg.showModal();
