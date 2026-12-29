@@ -297,7 +297,9 @@ function frame(now){
     const pmx=nx*wz,pmy=hz-((ny*hz)-hzTop)/(1-CH),kv=wz/HW;
     const dx=f.x-pmx,dy=f.y-pmy,d=Math.hypot(dx,dy);
     /* how close the pointer is, in blocks: 0 means it is right on top of the centre */
-    const touching=has&&d<f.R*1.06;
+    /* the pointer does not have to land exactly on the ice: within two block widths it already leans on it,
+       so a pass across the sea shoves the block instead of slipping between them */
+    const touching=has&&d<f.R*2.05;
     const nearPtr=has&&d<f.R*3.2;
     if(touching){
       /* the direction away from the pointer. If the pointer sits exactly on the centre there is no
@@ -305,7 +307,7 @@ function frame(now){
       let nx2,ny2;
       if(d>.0004){nx2=dx/d;ny2=dy/d}else{const a=f.seed*2.399;nx2=Math.cos(a);ny2=Math.sin(a)}
       /* it is eased out of the pointer a little at a time, never snapped: a snap is the teleport */
-      const pen=Math.max(0,f.R-d),step=Math.min(pen,f.R*.16);
+      const pen=Math.max(0,f.R*2-d),step=Math.min(pen,f.R*.16);
       f.x+=nx2*step;f.y+=ny2*step;
       const pvx2=pvx*kv,pvy2=pvy*kv;
       const closing=(f.vx-pvx2)*nx2+(f.vy-pvy2)*ny2;
