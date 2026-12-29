@@ -1447,12 +1447,13 @@ html.adm,html.adm body{background:#ff512e;color:#1d1d1b}
 /* the ads bar: on the home page right under the header, above the sea and the snow. The height is reserved, and it
    is a banner, not a hero: a strip of 110-190px on a computer (the 1920x640 picture is cropped to fit, never
    squashed) and 220px on a phone, so the page still opens on the headline. */
-/* The bar is as wide as the screen and its height is his own choice from the panel: --ads-h on a computer,
-   --ads-hm on a phone (480px and 320px until he changes them). The picture is shown whole inside that height
-   (contain) over a blurred copy of itself, so a picture of any shape is never cut. A picture of another shape is shown whole over a blurred copy of itself,
-   so nothing is ever cut. */
-.ads{--ads-h:480px;--ads-hm:320px;position:relative;z-index:3;background:#141414;overflow:hidden}
-.ads .adstrack{position:relative;width:100%;height:var(--ads-h);max-height:none}
+/* The bar is as wide as the screen and its height comes from the picture itself: the track's height is the
+   width divided by the picture's own ratio (--ads-ar, set from the picture on screen), so the picture fills the
+   bar edge to edge with nothing blurred behind it and nothing cut. The height he set in the panel (--ads-h on a
+   computer, --ads-hm on a phone) is only the fallback, used when a picture never loads. */
+.ads{--ads-h:480px;--ads-hm:320px;--ads-ar:4;position:relative;z-index:3;background:#141414;overflow:hidden}
+.ads .adstrack{position:relative;width:100%;aspect-ratio:var(--ads-ar);max-height:none}
+.ads .adstrack.noratio{aspect-ratio:auto;height:var(--ads-h)}
 .ads .adslide{position:absolute;inset:0;opacity:0;transition:opacity .55s ease;pointer-events:none}
 .ads .adslide.on{opacity:1;pointer-events:auto}
 .ads .adslide img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
@@ -1460,14 +1461,10 @@ html.adm,html.adm body{background:#ff512e;color:#1d1d1b}
 .ads .adsdots{position:absolute;left:0;right:0;bottom:10px;display:flex;gap:6px;justify-content:center;z-index:2}
 .ads .adsdots button{width:9px;height:9px;padding:0;border:0;border-radius:99px;background:#fffdef8c;cursor:pointer;transition:width .2s}
 .ads .adsdots button[aria-selected="true"]{width:22px;background:#fffdef}
-/* the picture sits whole inside the bar and a blurred copy of it fills the rest, on every screen: a picture
-   whose shape is not the bar's own is never cut */
-.ads .adsfill{display:block;position:absolute;inset:-24px;background-size:cover;background-position:center;
-  filter:blur(12px) brightness(.70) saturate(2);transform:scale(1.08);z-index:0;box-shadow:inset 0 0 80px rgba(0,0,0,.22)}
 .ads .adslide{overflow:hidden}
-.ads .adslide img{position:relative;z-index:1;object-fit:contain}
 @media(max-width:760px){
-  .ads .adstrack{height:var(--ads-hm)}
+  .ads{--ads-ar:3.375}
+  .ads .adstrack.noratio{height:var(--ads-hm)}
 }
 
 /* the panel pages: the floating cart (and its bar) belongs to the shop, not to the panel */
@@ -1595,10 +1592,8 @@ dialog.adsdlg .adrow{background:var(--card)}
 .adsl input[type=range]{width:100%;accent-color:#fe502d}
 .adsl b{font-size:.82rem;font-weight:800;color:#fe502d}
 .adprev{margin-top:6px;display:flex;flex-direction:column;gap:6px}
-.adprevin{position:relative;width:100%;height:320px;border-radius:14px;overflow:hidden;background:#141414;transition:height .15s ease}
-.adprevin img{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;display:block}
-.adprevin .adsfill{display:block;position:absolute;inset:-24px;background-size:cover;background-position:center;
-  filter:blur(12px) brightness(.70) saturate(2);transform:scale(1.08);z-index:0;box-shadow:inset 0 0 80px rgba(0,0,0,.22)}
+.adprevin{position:relative;width:100%;aspect-ratio:4;border-radius:14px;overflow:hidden;background:#141414}
+.adprevin img{width:100%;height:100%;object-fit:cover;display:block}
 @media(max-width:700px){.adsize{grid-template-columns:1fr}}
 .adhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:2px}
 .adhead b{font-size:.9rem}

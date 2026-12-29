@@ -223,10 +223,9 @@ function renderAds(){
   bar.innerHTML='<div class="adstrack">'+list.map((x,i)=>{
     const href=String(x.href||'').trim(),ext=/^https?:\/\//i.test(href);
     const u=esc(thumb(src(x),1600));
-    /* on a phone the picture is shown whole, and a blurred copy of it fills the sides, so a square picture is
-       never cut down to a strip and a wide one never loses its edges */
-    const img='<i class="adsfill" aria-hidden="true" style="background-image:url('+u+')"></i>'
-      +'<img src="'+u+'" alt="" loading="'+(i?'lazy':'eager')+'" decoding="async" onload="imgDone(this)" onerror="imgDone(this)">';
+    /* the bar is exactly the picture's own shape: the picture fills it edge to edge, with nothing blurred
+       behind it and nothing cut, because the bar's height follows the picture's ratio (see show below) */
+    const img='<img src="'+u+'" alt="" loading="'+(i?'lazy':'eager')+'" decoding="async" onload="imgDone(this)" onerror="imgDone(this)">';
     return '<div class="adslide'+(i===ADSIDX?' on':'')+'">'+(href?'<a href="'+esc(linkFix(href))+'"'+(ext?' target="_blank" rel="noopener"':'')+'>'+img+'</a>':img)+'</div>'}).join('')+'</div>'
     +(list.length>1?'<div class="adsdots" role="tablist">'+list.map((x,i)=>'<button type="button" role="tab" data-adi="'+i+'" aria-selected="'+(i===ADSIDX)+'" aria-label="'+(i+1)+'"></button>').join('')+'</div>':'');
   /* a visitor who does not want the bar can close it; it stays closed for the rest of the visit */
@@ -235,7 +234,14 @@ function renderAds(){
     x.onclick=e=>{e.preventDefault();e.stopPropagation();try{sessionStorage.setItem('adsclosed','1')}catch(err){}clearInterval(ADSTIMER);bar.remove()};
     bar.appendChild(x);
   }
-  const show=i=>{ADSIDX=(i+list.length)%list.length;if(!ADSSEEN.has(ADSIDX)){ADSSEEN.add(ADSIDX);adsHit(ADSIDX,1)}bar.querySelectorAll('.adslide').forEach((s,n)=>s.classList.toggle('on',n===ADSIDX));bar.querySelectorAll('.adsdots button').forEach((d,n)=>d.setAttribute('aria-selected',String(n===ADSIDX)))};
+  /* the bar takes the shape of the picture on screen: height = width ÷ that picture's own ratio, so the picture
+     fills the bar completely with no blurred sides and nothing cut. If a picture never loads, the height he set
+     in the panel is the fallback. */
+  const shape=()=>{const tr=bar.querySelector('.adstrack'),sl=bar.querySelectorAll('.adslide')[ADSIDX],im=sl&&sl.querySelector('img');
+    if(!tr||!im)return;
+    const fit=()=>{const w=im.naturalWidth,h=im.naturalHeight;if(w&&h){tr.classList.remove('noratio');bar.style.setProperty('--ads-ar',(w/h).toFixed(4))}else tr.classList.add('noratio')};
+    if(im.complete)fit();else im.addEventListener('load',fit,{once:true})};
+  const show=i=>{ADSIDX=(i+list.length)%list.length;if(!ADSSEEN.has(ADSIDX)){ADSSEEN.add(ADSIDX);adsHit(ADSIDX,1)}bar.querySelectorAll('.adslide').forEach((s,n)=>s.classList.toggle('on',n===ADSIDX));bar.querySelectorAll('.adsdots button').forEach((d,n)=>d.setAttribute('aria-selected',String(n===ADSIDX)));shape()};
   let hover=false;
   bar.onmouseenter=()=>hover=true;bar.onmouseleave=()=>hover=false;
   bar.onclick=e=>{
@@ -974,8 +980,8 @@ function offlineState(){
   }
   if(ME){$('acct').href=isTeam()?adminHome(ME):'/-/login/';$('acct').title=ME.username}
   loadCart();window.AUTH_DONE=1;renderCheckout();try{renderCart();askCart()}catch(e){}try{askEmailIfNeeded()}catch(e){}document.dispatchEvent(new Event('auth'));
-  if(ME)await loadScript('user.js?v=1.6');
-  if(isTeam())loadScript('admin.js?v=1.6');
+  if(ME)await loadScript('user.js?v=1.7');
+  if(isTeam())loadScript('admin.js?v=1.7');
   /* the 3D background is the heaviest file: it loads only after the page is ready and the phone is idle,
      and inside the app only on the home page (store pages stay light and fast) */
   /* 600 KB of three.js for a decoration: it is skipped on phones (where the sea is a strip behind the text),

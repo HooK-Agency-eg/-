@@ -1281,12 +1281,12 @@ function adsForm(root,onDone){
      +'<div class="adsec"><div class="adsech"><b>'+t('3 · Where it shows','٣ · يظهر فين')+'</b><span class="hint">'+t('The home page only, until you tick another one.','الرئيسية بس، لحد ما تعلّم صفحة تانية.')+'</span></div>'
      +'<div class="adpages">'+ADSPAGES.map(pp=>'<label class="chk"><input type="checkbox" data-page="'+pp[0]+'"'+(S.pages[pp[0]]?' checked':'')+'><span>'+t(pp[1],pp[2])+'</span></label>').join('')+'</div></div>'
      /* 3. how tall the bar is, on a computer and on a phone */
-     +'<div class="adsec"><div class="adsech"><b>'+t('4 · Size of the bar','٤ · حجم البار')+'</b><span class="hint">'+t('Drag and watch the preview; the picture stays whole inside it.','اسحب وشوف المعاينة؛ الصورة بتفضل كاملة جوّه.')+'</span></div>'
+     +'<div class="adsec"><div class="adsech"><b>'+t('4 · Size of the bar','٤ · حجم البار')+'</b><span class="hint">'+t('The bar follows the picture\'s own shape; these heights are the fallback only.','البار بياخد نسبة الصورة؛ الأرقام دي احتياطي بس.')+'</span></div>'
      +'<div class="adsize">'
      +'<label class="adsl"><span>'+t('Computer','الكمبيوتر')+'</span><input type="range" min="120" max="1000" step="10" data-size="d" value="'+S.size.d+'"><b data-sizeout="d">'+S.size.d+' px</b></label>'
      +'<label class="adsl"><span>'+t('Phone','الموبايل')+'</span><input type="range" min="100" max="700" step="10" data-size="m" value="'+S.size.m+'"><b data-sizeout="m">'+S.size.m+' px</b></label>'
      +'</div>'
-     +'<div class="adprev"><div class="adprevin" data-prev><i class="adsfill" data-fill></i><img data-previmg alt=""></div><span class="hint" data-prevnote>'+t('Preview','معاينة')+'</span></div></div>'
+     +'<div class="adprev"><div class="adprevin" data-prev><img data-previmg alt=""></div><span class="hint" data-prevnote>'+t('Preview','معاينة')+'</span></div></div>'
      +'<p class="msg" id="adsm"></p><div class="row" style="margin-top:6px"><button class="btn" type="button" id="adssave">'+t('Save','حفظ')+'</button>'
      +(onDone?'<button class="btn ghost" type="button" id="adsc">'+t('Close','إغلاق')+'</button>':'')+'</div></div>';
     const cb=root.querySelector('input[name=on]');cb.onchange=()=>{S.on=cb.checked};
@@ -1312,16 +1312,19 @@ function adsForm(root,onDone){
       if(c){c.scrollIntoView({block:'center',behavior:'smooth'});c.classList.add('adflash');setTimeout(()=>c.classList.remove('adflash'),900)}
     });
     /* the two size sliders: the number follows the thumb and the preview redraws at once */
-    const prev=root.querySelector('[data-prev]'),pimg=root.querySelector('[data-previmg]'),pfill=root.querySelector('[data-fill]');
+    const prev=root.querySelector('[data-prev]'),pimg=root.querySelector('[data-previmg]');
     const pic0=(S.list[0]||{}),firstImg=(innerWidth<760?(pic0.imgM||pic0.img):(pic0.img||pic0.imgM))||'';
     const paintPrev=()=>{
       if(!prev)return;
-      const narrow=innerWidth<760, h=Math.min(narrow?S.size.m:S.size.d, 420);
-      prev.style.height=h+'px';
+      /* the bar on the site takes the shape of the picture itself, so the preview does the same: the picture
+         fills it edge to edge, nothing blurred behind it and nothing cut. The height he sets is only the
+         fallback used when a picture never loads. */
+      const narrow=innerWidth<760, fallback=narrow?S.size.m:S.size.d;
+      prev.style.aspectRatio=String(narrow?3.375:4);
       const note=root.querySelector('[data-prevnote]');
-      if(note)note.textContent=t('Preview: '+h+' px tall','معاينة: ارتفاع '+h+' px');
-      if(firstImg){if(pimg){pimg.src=thumb(firstImg,800);pimg.style.display=''}if(pfill)pfill.style.backgroundImage='url('+thumb(firstImg,400)+')'}
-      else{if(pimg)pimg.style.display='none';if(pfill)pfill.style.backgroundImage='none'}
+      if(note)note.textContent=t('The bar takes the picture\'s own shape. The height above ('+fallback+' px) is only the fallback if a picture does not load.','البار بياخد نسبة الصورة نفسها. الارتفاع اللي فوق ('+fallback+' px) احتياطي بس لو الصورة ما اتحملتش.');
+      if(firstImg){if(pimg){pimg.src=thumb(firstImg,800);pimg.style.display=''}}
+      else{if(pimg)pimg.style.display='none'}
     };
     root.querySelectorAll('[data-size]').forEach(el=>el.oninput=()=>{
       const k=el.dataset.size;S.size[k]=Math.round(+el.value)||(k==='d'?480:320);
