@@ -1651,15 +1651,3 @@ html.adm[data-theme=dark] input[type=checkbox]:checked{background-color:var(--o)
 html.adm[data-theme=dark] input[type=checkbox]:disabled{opacity:.45;cursor:not-allowed}
 html.adm[data-theme=dark] input[type=radio]{background-color:transparent;border-color:rgba(255,253,239,.62)}
 html.adm[data-theme=dark] input[type=radio]:checked{border-color:var(--o);box-shadow:inset 0 0 0 5px var(--o)}
-
-/* ---------- a sold-out product keeps its real colours ----------
-   The picture used to be drawn grey (grayscale) on a card that was 72% opaque, over the orange page: the
-   orange showed through the whole card, so a colour portrait read as a faded sepia one, and the fish behind
-   the page swam through the card. The badge («Not available») and the disabled «Out of stock» button already
-   say it cannot be bought, so the card, the picture box and the picture stay at full colour and full opacity. */
-.card.soldout{opacity:1}
-.card.soldout .pimg{opacity:1}
-.card.soldout .pimg img{filter:none}
-.card.soldout .pimg canvas.mockimg{filter:none}
-/* the one cue that stays: the button itself, and a quiet outline on the picture box */
-.card.soldout .pimg{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--o) 22%,transparent)}

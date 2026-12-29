@@ -927,8 +927,8 @@ function offlineState(){
   }
   if(ME){$('acct').href=isTeam()?adminHome(ME):'/-/login/';$('acct').title=ME.username}
   loadCart();window.AUTH_DONE=1;renderCheckout();try{renderCart();askCart()}catch(e){}try{askEmailIfNeeded()}catch(e){}document.dispatchEvent(new Event('auth'));
-  if(ME)await loadScript('user.js?v=117');
-  if(isTeam())loadScript('admin.js?v=117');
+  if(ME)await loadScript('user.js?v=115');
+  if(isTeam())loadScript('admin.js?v=115');
   /* the 3D background is the heaviest file: it loads only after the page is ready and the phone is idle,
      and inside the app only on the home page (store pages stay light and fast) */
   const slow=navigator.connection&&(navigator.connection.saveData||/2g/.test(navigator.connection.effectiveType||''));

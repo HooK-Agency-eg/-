@@ -71,16 +71,13 @@ addEventListener('touchend',()=>{mx=my=1e3});
    not. The hook and the tree hang from that line, the fish turn back at it, and nothing at all is drawn above
    it, so nothing ever swims up behind the picture. */
 let CEILAD=0;      /* 1 while the ceiling is the ads bar, 0 when it is the header */
-const GAP=16;      /* px of clear water between the bar above and the first thing the sea draws */
 function ceilPx(){
   let t=0;CEILAD=0;
   const h=document.querySelector('header');
   if(h){const r=h.getBoundingClientRect();if(r.height)t=Math.min(innerHeight,r.bottom)}
   const a=document.getElementById('ads');
   if(a){const r=a.getBoundingClientRect();if(r.height){CEILAD=1;if(r.bottom>t)t=Math.min(innerHeight,r.bottom)}}
-  /* a small gap: the hook hangs from the sea's own edge, not from the header line itself, so its ring never
-     touches the bar (the header is see-through, and a ring right on the line reads as crossing it) */
-  return Math.max(0,Math.min(innerHeight-90,t+GAP));
+  return Math.max(0,Math.min(innerHeight-90,t));
 }
 
 /* ---------- loop ---------- */
