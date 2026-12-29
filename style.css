@@ -1705,3 +1705,12 @@ html.adm[data-theme=dark] input[type=radio]:checked{border-color:var(--o);box-sh
 .adreset{border:0;background:transparent;color:var(--o);font:700 .78rem 'Rubik',system-ui,sans-serif;cursor:pointer;text-decoration:underline;padding:0}
 .adlseen{font-size:.78rem;opacity:.75;white-space:nowrap}
 .adtot{margin:0 0 12px;font-size:.84rem;font-weight:700;opacity:.85}
+
+/* ---------- the phone: the hero starts right under the bar ----------
+   The sea is not drawn on a phone at all, so a full-screen hero there only made a big empty patch of green
+   between the ads bar and the first line of the headline. On a narrow screen the hero now takes the height of
+   its own text and starts a few pixels under the bar, and the small pixel label is kept inside the screen. */
+@media(max-width:860px){
+  .hero{min-height:0;padding:14px 0 30px;align-items:start}
+  .hero .pix{font-size:.9rem;letter-spacing:.04em;max-width:100%;overflow-wrap:anywhere}
+}

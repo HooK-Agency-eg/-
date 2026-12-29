@@ -1241,20 +1241,11 @@ function adsForm(root,onDone){
      +'</div>'
      +'<label class="chk" style="margin:10px 0 0"><input type="checkbox" data-set="close"'+(S.close?' checked':'')+'><span>'+t('A close button for the visitor','زرار إغلاق للزائر')+'</span></label>'
      +'<p class="hint">'+t('Every ad takes two pictures: the wide one for the computer (1920 × 1080) and the wide one for the phone (1080 × 1080).','كل إعلان محتاج صورتين: العريضة للكمبيوتر (1920 × 1080) والعريضة للموبايل (1080 × 1080).')+'</p></div>'
-     /* 2. the pages */
-     +'<div class="adsec"><div class="adsech"><b>'+t('2 · Where it shows','٢ · يظهر فين')+'</b><span class="hint">'+t('The home page only, until you tick another one.','الرئيسية بس، لحد ما تعلّم صفحة تانية.')+'</span></div>'
-     +'<div class="adpages">'+ADSPAGES.map(pp=>'<label class="chk"><input type="checkbox" data-page="'+pp[0]+'"'+(S.pages[pp[0]]?' checked':'')+'><span>'+t(pp[1],pp[2])+'</span></label>').join('')+'</div></div>'
-     /* 3. how tall the bar is, on a computer and on a phone */
-     +'<div class="adsec"><div class="adsech"><b>'+t('3 · Size of the bar','٣ · حجم البار')+'</b><span class="hint">'+t('Drag and watch the preview; the picture stays whole inside it.','اسحب وشوف المعاينة؛ الصورة بتفضل كاملة جوّه.')+'</span></div>'
-     +'<div class="adsize">'
-     +'<label class="adsl"><span>'+t('Computer','الكمبيوتر')+'</span><input type="range" min="120" max="1000" step="10" data-size="d" value="'+S.size.d+'"><b data-sizeout="d">'+S.size.d+' px</b></label>'
-     +'<label class="adsl"><span>'+t('Phone','الموبايل')+'</span><input type="range" min="100" max="700" step="10" data-size="m" value="'+S.size.m+'"><b data-sizeout="m">'+S.size.m+' px</b></label>'
-     +'</div>'
-     +'<div class="adprev"><div class="adprevin" data-prev><i class="adsfill" data-fill></i><img data-previmg alt=""></div><span class="hint" data-prevnote>'+t('Preview','معاينة')+'</span></div></div>'
      /* 4. the ads */
-     +'<div class="adsec"><div class="adsech"><b>'+t('4 · The ads','٤ · الإعلانات')+'<span class="adcount">'+real.length+'</span></b>'
+     +'<div class="adsec"><div class="adsech"><b>'+t('2 · The ads','٢ · الإعلانات')+'<span class="adcount">'+real.length+'</span></b>'+'<span class="hint">'+t('Upload the ad pictures here: the computer picture and the phone picture for every ad.','هنا مكان رفع صور الإعلان: صورة الكمبيوتر وصورة الموبايل لكل إعلان.')+'</span>'
      +'<button class="btn sm" type="button" id="adsadd">+ '+t('Add an ad','ضيف إعلان')+'</button></div>'
      +(real.length?'':'<p class="hint adfirst">'+t('No ads yet: put the two pictures in the card below, then press Save.','لسه مفيش إعلانات: حط الصورتين في الكارت اللي تحت، وبعدين اضغط حفظ.')+'</p>')
+     +'<div class="adsrows">'+S.list.map(rowHTML).join('')+'</div>'
      /* the whole list at a glance: number, both pictures, the link */
      +'<ol class="adlist">'+S.list.map((r,i)=>{const a=!!(r.img||r.f1),b=!!(r.imgM||r.f2);
         return '<li><button type="button" class="adlnk" data-goto="'+i+'"><b>'+(i+1)+'</b>'
@@ -1263,7 +1254,18 @@ function adsForm(root,onDone){
          +'<span class="adlseen" title="'+t('clicks','ضغطات')+'">🖱 '+(+r.c||0)+'</span>'
          +'<span class="adlnm">'+esc(String(r.href||'').trim()||t('no link','من غير لينك'))+'</span></button></li>'}).join('')+'</ol>'
      +'<p class="adtot">'+t('All ads: ','كل الإعلانات: ')+'👁 '+S.list.reduce((n,r)=>n+(+r.v||0),0)+' '+t('views','مشاهدة')+' · 🖱 '+S.list.reduce((n,r)=>n+(+r.c||0),0)+' '+t('clicks','ضغطة')+'</p>'
-     +'<div class="adsrows">'+S.list.map(rowHTML).join('')+'</div></div>'
+     +'</div>'
+     +'<div class="adsrows">'+S.list.map(rowHTML).join('')+'</div>'
+     /* 2. the pages */
+     +'<div class="adsec"><div class="adsech"><b>'+t('3 · Where it shows','٣ · يظهر فين')+'</b><span class="hint">'+t('The home page only, until you tick another one.','الرئيسية بس، لحد ما تعلّم صفحة تانية.')+'</span></div>'
+     +'<div class="adpages">'+ADSPAGES.map(pp=>'<label class="chk"><input type="checkbox" data-page="'+pp[0]+'"'+(S.pages[pp[0]]?' checked':'')+'><span>'+t(pp[1],pp[2])+'</span></label>').join('')+'</div></div>'
+     /* 3. how tall the bar is, on a computer and on a phone */
+     +'<div class="adsec"><div class="adsech"><b>'+t('4 · Size of the bar','٤ · حجم البار')+'</b><span class="hint">'+t('Drag and watch the preview; the picture stays whole inside it.','اسحب وشوف المعاينة؛ الصورة بتفضل كاملة جوّه.')+'</span></div>'
+     +'<div class="adsize">'
+     +'<label class="adsl"><span>'+t('Computer','الكمبيوتر')+'</span><input type="range" min="120" max="1000" step="10" data-size="d" value="'+S.size.d+'"><b data-sizeout="d">'+S.size.d+' px</b></label>'
+     +'<label class="adsl"><span>'+t('Phone','الموبايل')+'</span><input type="range" min="100" max="700" step="10" data-size="m" value="'+S.size.m+'"><b data-sizeout="m">'+S.size.m+' px</b></label>'
+     +'</div>'
+     +'<div class="adprev"><div class="adprevin" data-prev><i class="adsfill" data-fill></i><img data-previmg alt=""></div><span class="hint" data-prevnote>'+t('Preview','معاينة')+'</span></div></div>'
      +'<p class="msg" id="adsm"></p><div class="row" style="margin-top:6px"><button class="btn" type="button" id="adssave">'+t('Save','حفظ')+'</button>'
      +(onDone?'<button class="btn ghost" type="button" id="adsc">'+t('Close','إغلاق')+'</button>':'')+'</div></div>';
     const cb=root.querySelector('input[name=on]');cb.onchange=()=>{S.on=cb.checked};
