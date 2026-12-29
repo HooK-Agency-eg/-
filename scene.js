@@ -294,7 +294,9 @@ function frame(now){
     const drift=f.dir*.22;
     f.vx+=(drift-f.vx)*Math.min(1,dt*.45);
     f.vy+=((Math.cos(tm*.45+f.seed)*.18+(f.y0-f.y)*.04)-f.vy)*Math.min(1,dt*.5);
-    const pmx=nx*wz,pmy=hz-((ny*hz)-hzTop)/(1-CH),kv=wz/HW;
+    /* the pointer, put back into the block's own coordinates: the sea is drawn squeezed under the bar, so the
+       screen height is undone with the same factor the blocks were drawn with */
+    const pmx=nx*wz,pmy=hz-(hzTop-(ny*hz))/(1-CH),kv=wz/HW;
     const dx=f.x-pmx,dy=f.y-pmy,d=Math.hypot(dx,dy);
     /* how close the pointer is, in blocks: 0 means it is right on top of the centre */
     /* the pointer does not have to land exactly on the ice: within two block widths it already leans on it,
@@ -316,6 +318,16 @@ function frame(now){
         if(-closing>2)f.spin+=(Math.random()-.5)*1.2}
       /* a resting pointer still leans on it, so a slow touch nudges instead of doing nothing */
       f.vx+=nx2*.35;f.vy+=ny2*.35;
+    }
+    /* a fast pass close to the ice drags it along: the block answers the pointer even when the pointer does
+       not land on it, which is what a hand moving across the hero expects to see */
+    if(!touching&&nearPtr){
+      const fall=1-d/(f.R*3.2),pvx3=pvx*kv,pvy3=pvy*kv,psp=Math.hypot(pvx3,pvy3);
+      if(psp>1.2){
+        const kk=fall*fall*Math.min(1,psp*.12)*dt*2.6;
+        f.vx+=pvx3*kk;f.vy+=pvy3*kk;
+        f.spin+=(pvx3*-dy/(d||1)+pvy3*dx/(d||1))*fall*dt*.8;
+      }
     }
     const sp=Math.hypot(f.vx,f.vy);if(sp>16){f.vx*=16/sp;f.vy*=16/sp}
     if(Math.abs(f.vx)>2.4)f.dir=Math.sign(f.vx);
