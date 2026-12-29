@@ -1207,7 +1207,7 @@ function adsForm(root,onDone){
   const pic=(i,k)=>{const row=S.list[i],u=k===1?row.img:row.imgM;
     return '<div class="adpic"><div class="adthumb">'+(u?'<img src="'+esc(thumb(u,220))+'" alt="">':'<span>'+t('No picture yet','من غير صورة')+'</span>')+'</div>'
       +'<label class="btn ghost sm adpick"><input type="file" accept="image/png,image/jpeg,image/webp" data-ad="'+i+'" data-k="'+k+'" hidden>'
-      +(k===1?t('Computer picture','صورة الكمبيوتر')+' · 1920 × 1080':t('Phone picture','صورة الموبايل')+' · 1080 × 1080')+'</label></div>'};
+      +'📷 '+(k===1?t('Upload the computer picture','ارفع صورة الكمبيوتر'):t('Upload the phone picture','ارفع صورة الموبايل'))+' · '+(k===1?'1920 × 1080':'1080 × 1080')+'</label></div>'};
   const draw=()=>{
     /* the upload buttons are always on the screen: with no ad saved there is still one row to put the two
        pictures in, so nobody has to find «+ Add an ad» before he can upload anything */
@@ -1313,6 +1313,7 @@ function adsForm(root,onDone){
       /* the picture he just picked shows in the slot at once, and the row is drawn again so the
          number next to «الإعلانات» and the ✓ line count it before he presses Save */
       const url=URL.createObjectURL(f);
+      window.__adsDirty=true;
       if(k===1){S.list[i].f1=f;S.list[i].img=url}else{S.list[i].f2=f;S.list[i].imgM=url}
       draw();
       const m0=root.querySelector('#adsm');
