@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr"><head><base href="/-/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shop | Hook</title>
-<link rel="stylesheet" href="style.css?v=115"><link rel="canonical" href="https://hook-agency-eg.github.io/-/shop/"></head><body>
+<link rel="stylesheet" href="style.css?v=1.2"><link rel="canonical" href="https://hook-agency-eg.github.io/-/shop/"></head><body>
 <main>
 <section class="phero"><div class="wrap"><span class="script" data-ar="بنبيع إيه">What we sell</span><h1 data-ar="المتجر">Shop</h1>
 <p data-ar="اختار اللي يناسبك، ضيفه للسلة وابعت الطلب على واتساب.">Pick what you need, add it to your cart and send the order on WhatsApp.</p></div></section>
@@ -16,7 +16,7 @@
 <div class="grid shop" id="shop"></div>
 <div class="loadmore" id="more"></div>
 </div></section>
-</main><script src="config.js?v=115"></script><script src="seed.js?v=115"></script><script src="app.js?v=115"></script><script src="custom.js"></script>
+</main><script src="config.js?v=1.2"></script><script src="seed.js?v=1.2"></script><script src="app.js?v=1.2"></script><script src="custom.js"></script>
 <script>
 const QS=new URLSearchParams(location.search);
 let urled=0,sc=QS.get('cat')||'all',ss=QS.get('sub')||'all',so='featured',timer=null,N=0,vw='auto',SQ=QS.get('q')||'';try{vw=localStorage.getItem('shopview2')||'auto';if(vw==='4x5'){vw='4x4';localStorage.setItem('shopview2',vw)}if(!VIEWS[vw])vw='auto'}catch(e){}
@@ -50,7 +50,7 @@ function card(p,best,V,i){
   const noP=pSoldOut(p),on=discOn(p)&&!noP,per=isPer(p),course=p.kind==='course',sys=p.kind==='system',tracked=p.stock!==null&&p.stock!==undefined,out=allOut(p)||noP,low=!p.sizes.length&&tracked&&p.stock>0&&p.stock<=5,opts=hasOpts(p);
   /* the number on the card is the cheapest thing he can actually buy: the lowest size × material cell, or the
      product's own price when it has no sizes. The discount is applied to it, never printed twice. */
-  const lic0=sys&&p.license==='both'?'buy':'',eBase=optPrice(p,'',lic0),mMin=matMin(p),rawE=(mMin!==null?mMin:eBase),e=unitPrice(p,rawE);
+  const lic0=sys&&p.license==='both'?'buy':'',eBase=baseOf(p,'',lic0),mMin=matMin(p),rawE=(mMin!==null?mMin:eBase),e=unitPrice(p,eBase);
   const sfx=sys?(licFor(p,lic0)==='rent'?' / '+perTxt(p):' · '+t('one-time','مرة واحدة'))+(p.license==='both'?' · '+t('or rent ','أو إيجار ')+fm(optPrice(p,'','rent'))+' / '+perTxt(p):''):per?' / '+unitTxt(p.unit,1):(p.unit!=='item'&&p.amount?' · '+t('pack of ','عبوة ')+fm(p.amount)+' '+unitTxt(p.unit,p.amount):(L(p.per)?' · '+esc(L(p.per)):''));
   const label=L(p.tag)||subName(p.cat,p.sub)||catName('shop',p.cat),from=(mMin!==null||(p.sizes.length&&p.sizes.some(z=>+z.p>0&&+z.p!==+p.price)))?t('From ','يبدأ من '):'';
   /* the card does not ask for the size or the material any more: the product page is where the customer
@@ -75,7 +75,11 @@ function card(p,best,V,i){
    +optsHTML
    +'<div class="buyrow">'+(per&&!out?'<div class="qty"><button type="button" data-d="-1" aria-label="-">−</button><input type="number" inputmode="decimal" value="'+minOf(p)+'" min="'+minOf(p)+'" step="'+stepOf(p)+'"'+(tracked?' max="'+p.stock+'"':'')+' aria-label="'+t('Quantity','الكمية')+'"><span>'+unitTxt(p.unit,2)+'</span><button type="button" data-d="1" aria-label="+">+</button></div>':'')
    +(sys?'<a class="btn ghost demo" href="'+purl(p)+'">'+t('Full details','كل التفاصيل')+(p.demoUrl?' · ▶ '+t('Demo','تجربة'):'')+'</a>':'')
-   +((p.kind==='storybook'&&!out)?'<a class="btn" href="'+purl(p)+'">'+t('Add to cart','ضيف للسلة')+'</a>'
+   /* a product with nothing to choose (a sticker: one size, no material) goes into the cart right here, without
+     opening its page. Anything that needs a size, a material or a buy/rent choice still opens the product page,
+     because that is where the choice is made and the price changes. */
+  +((!opts&&!sys&&!course&&p.kind!=='storybook'&&!out)?'<button type="button" class="btn" data-add="'+esc(p.id)+'">'+t('Add to cart','ضيف للسلة')+'</button>'
+    :(p.kind==='storybook'&&!out)?'<a class="btn" href="'+purl(p)+'">'+t('Add to cart','ضيف للسلة')+'</a>'
      :(opts&&V.compact&&!out)?'<a class="btn" href="'+purl(p)+'">'+t('Choose','اختار')+'</a>'
      :'<a class="btn" href="'+purl(p)+'">'+(out?t('Out of stock','خلص'):course?t('Enroll','اشترك'):sys?(p.license==='rent'?t('Rent it','استأجر'):p.license==='both'?t('Choose','اختار'):t('Buy it','اشتري')):t('Add to cart','ضيف للسلة'))+'</a>')
    +'</div>'+'</article>';

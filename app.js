@@ -107,7 +107,7 @@ function runHooks(){
   cart=cart.filter(i=>prod(i.id));
   document.querySelectorAll('[data-btn]').forEach(a=>{const b=DB.buttons&&DB.buttons[a.dataset.btn];if(b){a.textContent=L(b.label);a.href=linkFix(b.href)}});
   const k=JSON.stringify(DB.texts||{});if(k!==lastTx){lastTx=k;applyTexts();splitHero()}
-  applyImages();fillSocial();fillContact(DB.contact);renderCart();renderCheckout();hooks.forEach(f=>f());
+  applyImages();fillSocial();fillContact(DB.contact);loadCart();renderCart();renderCheckout();hooks.forEach(f=>f());
 }
 async function jget(u){try{const r=await fetch(u);return r.ok?await r.json():null}catch(e){return null}}
 const cacheDB=d=>{try{localStorage.setItem('hookdb',JSON.stringify(d))}catch(e){}};
@@ -158,8 +158,8 @@ addEventListener('scroll',paint,{passive:true});addEventListener('resize',paint)
 new ResizeObserver(paint).observe(document.body);
 
 /* ---------- governorates of Egypt ----------
-   The delivery governorates and their fees are set in the panel. The post office the customer names is a
-   different question: the post has an office in every governorate, so this list is used for that choice. */
+   The delivery governorates and their fees are set in the panel. This is the full list of Egypt's governorates,
+   kept for the pages that still show an old post order; checkout no longer offers a post office choice. */
 const GOVS=[['cairo','Cairo','القاهرة'],['giza','Giza','الجيزة'],['alexandria','Alexandria','الإسكندرية'],['qalyubia','Qalyubia','القليوبية'],['sharqia','Sharqia','الشرقية'],['dakahlia','Dakahlia','الدقهلية'],['beheira','Beheira','البحيرة'],['monufia','Monufia','المنوفية'],['gharbia','Gharbia','الغربية'],['kafr-el-sheikh','Kafr El Sheikh','كفر الشيخ'],['damietta','Damietta','دمياط'],['port-said','Port Said','بورسعيد'],['ismailia','Ismailia','الإسماعيلية'],['suez','Suez','السويس'],['north-sinai','North Sinai','شمال سيناء'],['south-sinai','South Sinai','جنوب سيناء'],['faiyum','Faiyum','الفيوم'],['beni-suef','Beni Suef','بني سويف'],['minya','Minya','المنيا'],['asyut','Asyut','أسيوط'],['sohag','Sohag','سوهاج'],['qena','Qena','قنا'],['luxor','Luxor','الأقصر'],['aswan','Aswan','أسوان'],['red-sea','Red Sea','البحر الأحمر'],['new-valley','New Valley','الوادي الجديد'],['matrouh','Matrouh','مطروح']];
 window.HOOK_GOVS=GOVS;
 /* ---------- the ads bar ----------
@@ -174,10 +174,39 @@ const adsPageKey=()=>{const p=String(location.pathname||'').replace(/index\.html
   if(/^(\/|\/-\/)$/.test(p))return 'home';
   const m=p.match(/^\/-\/([a-z0-9-]+)\//),k=m?m[1]:'';
   return ['shop','portfolio','services','contact'].indexOf(k)>=0?k:'other'};
+/* the bar he set up in the panel: off when the switch is off, outside the dates he set, or after the visitor
+   closed it in this visit */
+let ADS_TO=0;
+function adsAllowed(a){
+  if(document.documentElement.classList.contains('adm'))return false;
+  if(a.on===false)return false;
+  if(a.close!==false){try{if(sessionStorage.getItem('adsclosed')==='1')return false}catch(e){}}
+  const now=new Date(),f=a.from?new Date(a.from):null,t=a.to?new Date(a.to):null;
+  if(f&&!isNaN(f)&&now<f)return false;
+  if(t&&!isNaN(t)&&now>t)return false;
+  return true;
+}
+/* what the visitor actually saw and clicked, counted per ad and sent once, in the background, so the numbers
+   cost the page nothing */
+let ADSEV=[],ADSSEEN=new Set(),ADST=0;
+function adsFlush(){
+  if(!ADSEV.length)return;
+  const e=ADSEV;ADSEV=[];
+  try{fetch('/api/adstat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({e:e}),keepalive:true}).catch(()=>{})}catch(err){}
+}
+function adsHit(i,k){
+  ADSEV.push([i,k,1]);
+  if(!ADST)ADST=setTimeout(()=>{ADST=0;adsFlush()},4000);
+}
+addEventListener('pagehide',adsFlush);addEventListener('visibilitychange',()=>{if(document.hidden)adsFlush()});
+
 function renderAds(){
   const a=(DB&&DB.ads)||{},list=(a.list||[]).filter(x=>x&&(x.img||x.imgM));
   const old=document.getElementById('ads');
-  if(!list.length||a.on===false||document.documentElement.classList.contains('adm')){if(old)old.remove();clearInterval(ADSTIMER);return}
+  clearTimeout(ADS_TO);
+  if(!list.length||!adsAllowed(a)){if(old)old.remove();clearInterval(ADSTIMER);return}
+  const wait=Math.max(0,Math.min(30,+a.delay||0));
+  if(wait&&!old){ADS_TO=setTimeout(()=>{renderAds()},wait*1000);return}
   const narrow=innerWidth<760, src=x=>(narrow&&x.imgM)?x.imgM:x.img;
   const bar=old||document.createElement('div');
   /* the pages he ticked in the panel, and right under the header */
@@ -200,11 +229,21 @@ function renderAds(){
       +'<img src="'+u+'" alt="" loading="'+(i?'lazy':'eager')+'" decoding="async" onload="imgDone(this)" onerror="imgDone(this)">';
     return '<div class="adslide'+(i===ADSIDX?' on':'')+'">'+(href?'<a href="'+esc(linkFix(href))+'"'+(ext?' target="_blank" rel="noopener"':'')+'>'+img+'</a>':img)+'</div>'}).join('')+'</div>'
     +(list.length>1?'<div class="adsdots" role="tablist">'+list.map((x,i)=>'<button type="button" role="tab" data-adi="'+i+'" aria-selected="'+(i===ADSIDX)+'" aria-label="'+(i+1)+'"></button>').join('')+'</div>':'');
-  const show=i=>{ADSIDX=(i+list.length)%list.length;bar.querySelectorAll('.adslide').forEach((s,n)=>s.classList.toggle('on',n===ADSIDX));bar.querySelectorAll('.adsdots button').forEach((d,n)=>d.setAttribute('aria-selected',String(n===ADSIDX)))};
+  /* a visitor who does not want the bar can close it; it stays closed for the rest of the visit */
+  if(a.close!==false){
+    const x=document.createElement('button');x.type='button';x.className='adsx';x.setAttribute('aria-label',t('Close','إغلاق'));x.textContent='×';
+    x.onclick=e=>{e.preventDefault();e.stopPropagation();try{sessionStorage.setItem('adsclosed','1')}catch(err){}clearInterval(ADSTIMER);bar.remove()};
+    bar.appendChild(x);
+  }
+  const show=i=>{ADSIDX=(i+list.length)%list.length;if(!ADSSEEN.has(ADSIDX)){ADSSEEN.add(ADSIDX);adsHit(ADSIDX,1)}bar.querySelectorAll('.adslide').forEach((s,n)=>s.classList.toggle('on',n===ADSIDX));bar.querySelectorAll('.adsdots button').forEach((d,n)=>d.setAttribute('aria-selected',String(n===ADSIDX)))};
   let hover=false;
   bar.onmouseenter=()=>hover=true;bar.onmouseleave=()=>hover=false;
-  bar.onclick=e=>{const d=e.target.closest('[data-adi]');if(!d)return;show(+d.dataset.adi);restart()};
-  const restart=()=>{clearInterval(ADSTIMER);if(list.length>1)ADSTIMER=setInterval(()=>{if(!hover&&!document.hidden)show(ADSIDX+1)},5000)};
+  bar.onclick=e=>{
+    const ad=e.target.closest('.adslide a');
+    if(ad){const sl=ad.closest('.adslide');const ix=list.findIndex((x,n)=>bar.querySelectorAll('.adslide')[n]===sl);if(ix>=0)adsHit(ix,2)}
+    const d=e.target.closest('[data-adi]');if(!d)return;show(+d.dataset.adi);restart()};
+  const every=Math.max(2,Math.min(30,+a.rotate||5))*1000;
+  const restart=()=>{clearInterval(ADSTIMER);if(list.length>1)ADSTIMER=setInterval(()=>{if(!hover&&!document.hidden)show(ADSIDX+1)},every)};
   show(ADSIDX);restart();
 }
 onContent(renderAds);
@@ -391,6 +430,10 @@ const cartKey=()=>'hookcart:'+((ME&&ME.username)?('u:'+ME.username):'guest');
 const readCart=k=>{try{return (JSON.parse(localStorage.getItem(k))||[]).filter(i=>i&&i.id&&+i.q>0)}catch(e){return []}};
 function loadCart(){
   const k=cartKey();let own=readCart(k);
+  /* the page runs this before the content arrives. With no products in memory every item looks like a product
+     that no longer exists, and the cart was filtered to nothing and saved that way — which is exactly how a
+     visitor's cart came back empty on the next page. Until the products are here the cart is left untouched. */
+  if(!DB){cart=own;CARTASK='';return}
   /* a cart saved before the item lost its price must not carry it to the checkout */
   const keep=own.filter(i=>{const p=prod(i.id);return p&&pPriced(p)&&sizeSellable(p,i.s)});
   if(keep.length!==own.length){own=keep;try{localStorage.setItem(k,JSON.stringify(own))}catch(e){}}
@@ -475,8 +518,13 @@ function askEmailIfNeeded(){
 function closeCartAsk(){const d=document.getElementById('cartask');if(d)d.remove()}
 try{localStorage.removeItem('hookcart')}catch(e){}
 loadCart();
-const optLabel=(p,i)=>[i.s?t('Size','المقاس')+': '+i.s:'',i.m?t('Material','الخامة')+': '+matName(matById(p,i.m)):'',p.kind==='system'?licTxt(p,i.l):''].filter(Boolean).join(' · ');
+const optLabel=(p,i)=>[i.s?t('Size','المقاس')+': '+'\u2066'+i.s+'\u2069':'',i.m?t('Material','الخامة')+': '+matName(matById(p,i.m)):'',p.kind==='system'?licTxt(p,i.l):''].filter(Boolean).join(' · ');
 let CK={email:'',ship:true,name:'',phone:'',region:'',address:'',custom:false,place:'',pay:'transfer'},CP=null,AUTO=[];try{CK=Object.assign(CK,JSON.parse(localStorage.getItem('hookck'))||{})}catch(e){}
+/* the post office is not offered at checkout any more: a draft saved before that still carries it is cleaned
+   here, so nobody is held on a question the page does not ask. A post order already placed keeps its record. */
+try{if(CK&&(CK.post||CK.postMode||CK.postGov||CK.region==='post')){
+  CK.post=false;CK.postMode='';CK.postGov='';if(CK.region==='post')CK.region='';
+  localStorage.setItem('hookck',JSON.stringify(CK))}}catch(e){}
 const saveCK=()=>{try{localStorage.setItem('hookck',JSON.stringify(CK))}catch(e){}};
 /* his deposit percentage, set in the admin settings, and the deposit rounded up to the next 5 EGP so it is never short */
 const depPct=()=>{const p=+(((DB&&DB.pay)||{}).dep);return (p>0&&p<=100)?p:30};
@@ -670,9 +718,8 @@ function ckError(){
     if((CK.name||'').trim().length<2)return t('Please write your name.','اكتب اسمك.');
     if(((CK.phone||'').replace(/\D/g,'')).length<8)return t('Please write a valid phone number.','اكتب رقم تليفون صحيح.');
     if(CK.custom){if((CK.place||'').trim().length<3)return t('Write the governorate or the place you want it shipped to.','اكتب المحافظة أو المكان اللي عايز نشحن له.');}
-    else if(!CK.region&&!CK.post)return t('Please choose your governorate.','اختار المحافظة.');
-    /* picking it up at the post office: there is no home address to write */
-    if(!(CK.post&&CK.postMode==='branch')&&(CK.address||'').trim().length<5)return t('Please write your full address.','اكتب العنوان بالتفصيل.');
+    else if(!CK.region)return t('Please choose your governorate.','اختار المحافظة.');
+    if((CK.address||'').trim().length<5)return t('Please write your full address.','اكتب العنوان بالتفصيل.');
     if(!okMail)return t('Please write your email, the invoice is sent there.','اكتب إيميلك، الفاتورة بتتبعت عليه.');
   }else if(shipReq()&&regions().length)return t('Delivery is required, so the address is needed.','التوصيل إجباري، فمحتاجين العنوان.');
   else{
@@ -927,12 +974,15 @@ function offlineState(){
   }
   if(ME){$('acct').href=isTeam()?adminHome(ME):'/-/login/';$('acct').title=ME.username}
   loadCart();window.AUTH_DONE=1;renderCheckout();try{renderCart();askCart()}catch(e){}try{askEmailIfNeeded()}catch(e){}document.dispatchEvent(new Event('auth'));
-  if(ME)await loadScript('user.js?v=115');
-  if(isTeam())loadScript('admin.js?v=115');
+  if(ME)await loadScript('user.js?v=1.2');
+  if(isTeam())loadScript('admin.js?v=1.2');
   /* the 3D background is the heaviest file: it loads only after the page is ready and the phone is idle,
      and inside the app only on the home page (store pages stay light and fast) */
+  /* 600 KB of three.js for a decoration: it is skipped on phones (where the sea is a strip behind the text),
+     on a slow or data-saving connection, and when the visitor asked for less motion */
   const slow=navigator.connection&&(navigator.connection.saveData||/2g/.test(navigator.connection.effectiveType||''));
-  if(!quiet&&!slow){const go=()=>loadScript('three.min.js').then(()=>loadScript('scene.js'));
+  const noSea=innerWidth<760||matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(!quiet&&!slow&&!noSea){const go=()=>loadScript('three.min.js').then(()=>loadScript('scene.js'));
     const idle=()=>('requestIdleCallback' in window)?requestIdleCallback(go,{timeout:2500}):setTimeout(go,600);
     document.readyState==='complete'?idle():addEventListener('load',idle,{once:true})}
 })().catch(e=>showErr(e.message));
