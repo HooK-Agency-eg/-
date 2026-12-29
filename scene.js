@@ -228,7 +228,10 @@ function frame(now){
   /* the whole sea is sized from the viewport, so the fish, the block and the tree keep the same
      proportions at 390 as they do at 1440, and are re-measured on resize and on orientation change */
   const VS=Math.max(.56,Math.min(1.25,Math.sqrt(innerWidth*innerHeight/(1440*900))));
-  const narrow=C.aspect<.9,KSC=VS;let sc=narrow?.4:.5;
+  /* on a phone the fish and the block of ice around them are drawn bigger, because at 390 wide they read as
+     small specks. Everything that depends on the size follows the same factor (f.R below), so the pointer
+     physics, the collisions and the edges of the sea stay exactly in step with what the eye sees. */
+  const narrow=C.aspect<.9,narrowW=innerWidth<700,KSC=VS*(narrowW?1.22:1);let sc=narrow?.4:.5;
   pivot.scale.setScalar(sc);
   /* where the sea starts: the bar's bottom edge in screen pixels, and the same line in scene units */
   const CEIL=ceilPx(),CH=CEIL/innerHeight,topY=HH*(1-CH*2);
@@ -238,8 +241,7 @@ function frame(now){
   /* on a phone the tree is smaller and hangs a little higher, so it sits above the headline instead of on it */
   /* on a phone the tree is drawn bigger and hung lower, so it reads as a whole tree under the header instead of
      a small piece of one: about a fifth of the screen width, and 50px lower down the page */
-  const narrowW=innerWidth<700;
-  const tsc=(HOME?1.5:.98)*Math.max(.72,Math.min(1,VS))*(narrowW?1.3:1);
+  const tsc=(HOME?1.5:.98)*Math.max(.72,Math.min(1,VS))*(narrowW?1.3:1)*(narrowW?1.2:1);
   if(Math.abs(TREE.scale.x-tsc)>.001)TREE.scale.setScalar(tsc);
   /* the sea is only the part of the screen under the picture: if the hook, the rope and the tree do not fit in
      it, the whole hanging thing is drawn smaller so that they do, and the tree is never cut by the bottom edge */
