@@ -72,8 +72,12 @@ for(let i=0;i<5;i++){
         bub.renderOrder=6;x.add(bub)}
     }
     return x});
+  /* where a block may start: inside the part of the sea this screen actually shows. On a phone the sea is only
+     a few world units wide, so a block dropped at ±10 starts off the screen and drifts in slowly (or never
+     inside a short visit) — which is why the phone showed no ice at all. */
+  const RX=Math.min(10,Math.max(1.2,HW*.85)),RY=Math.min(5,Math.max(.8,HH*.75));
   const f={g,v,s:[1,0,0,0],k:.42+Math.random()*.58,seed:Math.random()*100,dir:Math.random()<.5?-1:1,sp:.9+Math.random()*1.1,
-    x:(Math.random()*2-1)*10,y:(Math.random()*2-1)*5,z:-3+Math.random()*5,vx:0,vy:0,y0:0,rot:0,spin:0,R:1};
+    x:(Math.random()*2-1)*RX,y:(Math.random()*2-1)*RY,z:-3+Math.random()*5,vx:0,vy:0,y0:0,rot:0,spin:0,R:1};
   /* a random place, but not on top of a block that is already there */
   for(let t=0;t<30;t++){
     let clash=false;
@@ -82,7 +86,7 @@ for(let i=0;i<5;i++){
       if(Math.hypot(o.x-f.x,o.y-f.y)<2.4*(f.R+o.R)*.5){clash=true;break}
     }
     if(!clash)break;
-    f.x=(Math.random()*2-1)*10;f.y=(Math.random()*2-1)*5;
+    f.x=(Math.random()*2-1)*RX;f.y=(Math.random()*2-1)*RY;
   }
   f.y0=f.y;f.vx=f.dir*f.sp*.35;g.rotation.y=f.dir>0?0:Math.PI;S.add(g);fish.push(f);
 }
