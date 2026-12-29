@@ -236,7 +236,9 @@ function frame(now){
   /* where the sea starts: the bar's bottom edge in screen pixels, and the same line in scene units */
   const CEIL=ceilPx(),CH=CEIL/innerHeight,topY=HH*(1-CH*2);
   /* the bar's own extra rope: longer line, hook lower, the tree hanging under it */
-  const drop=CEILAD?ROPE:0;
+  /* on a phone the whole hanging line is drawn a quarter shorter, so the bigger tree still ends above the
+     buttons and the headline instead of lying across them */
+  const drop=CEILAD?ROPE*(innerWidth<700?.44:1):0;
   line.scale.y=80+drop;line.position.y=(80-drop)/2;hook.position.y=-3.45-drop;
   /* on a phone the tree is smaller and hangs a little higher, so it sits above the headline instead of on it */
   /* on a phone the tree is drawn bigger and hung lower, so it reads as a whole tree under the header instead of
