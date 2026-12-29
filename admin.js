@@ -1197,99 +1197,55 @@ function adsForm(root,onDone){
   const A=Object.assign({on:false,list:[]},(DB&&DB.ads)||{});
   const S={on:!!A.on,pages:Object.assign({home:true,shop:false,portfolio:false,services:false,contact:false,other:false},A.pages||{}),
     size:Object.assign({d:480,m:320},A.size||{}),
-    /* the extra settings: when the bar arrives, how long each picture stays, a close button for the visitor,
-       and the dates it runs between */
-    delay:Math.max(0,Math.min(30,+A.delay||0)),rotate:Math.max(2,Math.min(30,+A.rotate||5)),
-    close:A.close!==false,from:A.from||'',to:A.to||'',
-    list:(A.list||[]).map(x=>({img:x.img||'',imgM:x.imgM||'',href:x.href||'',f1:null,f2:null,
-      v:Math.max(0,Math.round(+x.v||0)),c:Math.max(0,Math.round(+x.c||0))}))};
+    list:(A.list||[]).map(x=>({img:x.img||'',imgM:x.imgM||'',href:x.href||'',f1:null,f2:null}))};
   /* one picture slot: the thumb, and a button that opens the file picker and says which size it wants */
   const pic=(i,k)=>{const row=S.list[i],u=k===1?row.img:row.imgM;
     return '<div class="adpic"><div class="adthumb">'+(u?'<img src="'+esc(thumb(u,220))+'" alt="">':'<span>'+t('No picture yet','من غير صورة')+'</span>')+'</div>'
       +'<label class="btn ghost sm adpick"><input type="file" accept="image/png,image/jpeg,image/webp" data-ad="'+i+'" data-k="'+k+'" hidden>'
-      +'📷 '+(k===1?t('Upload the computer picture','ارفع صورة الكمبيوتر'):t('Upload the phone picture','ارفع صورة الموبايل'))+' · '+(k===1?'1920 × 1080':'1080 × 1080')+'</label></div>'};
+      +(k===1?t('Computer picture','صورة الكمبيوتر')+' · 1920 × 1080':t('Phone picture','صورة الموبايل')+' · 1080 × 1080')+'</label></div>'};
   const draw=()=>{
     /* the upload buttons are always on the screen: with no ad saved there is still one row to put the two
        pictures in, so nobody has to find «+ Add an ad» before he can upload anything */
-    if(!S.list.length)S.list.push({img:'',imgM:'',href:'',f1:null,f2:null,v:0,c:0});
+    if(!S.list.length)S.list.push({img:'',imgM:'',href:'',f1:null,f2:null});
     const rowHTML=(r,i)=>{
       const hasImg=!!(r.img||r.f1),hasImgM=!!(r.imgM||r.f2);
       const miss=[!hasImg?t('computer picture missing','صورة الكمبيوتر ناقصة'):'',!hasImgM?t('phone picture missing','صورة الموبايل ناقصة'):''].filter(Boolean).join(' · ');
       return '<div class="adrow"><div class="adnum">'+(i+1)+'</div><div class="adpics">'+pic(i,1)+pic(i,2)+'</div>'
       +'<div class="adside"><div class="adhead"><b>'+t('Ad '+(i+1),'إعلان '+(i+1))+'</b>'
       +(miss?'<span class="admiss">⚠ '+miss+'</span>':'<span class="adok">✓ '+t('both pictures','الصورتين موجودين')+'</span>')+'</div>'
-      +'<p class="adcounts">👁 '+(+r.v||0)+' '+t('views','مشاهدة')+' · 🖱 '+(+r.c||0)+' '+t('clicks','ضغطة')
-      +((+r.v||0)||(+r.c||0)?' <button type="button" class="adreset" data-reset="'+i+'">'+t('reset','تصفير')+'</button>':'')+'</p>'
       +'<label><span>'+t('Link (optional)','لينك (اختياري)')+'</span><input data-href="'+i+'" dir="ltr" value="'+esc(r.href)+'" placeholder="https://"></label>'
       +'<div class="row"><button type="button" class="btn ghost sm" data-up="'+i+'" aria-label="'+t('Move up','فوق')+'">↑ '+t('Up','فوق')+'</button>'
       +'<button type="button" class="btn ghost sm" data-down="'+i+'" aria-label="'+t('Move down','تحت')+'">↓ '+t('Down','تحت')+'</button>'
       +'<button type="button" class="btn ghost sm addel" data-del="'+i+'">'+t('Delete','امسح')+'</button></div></div></div>'
     };
-    const real=S.list.filter(r=>r.img||r.imgM||r.f1||r.f2);
     root.innerHTML='<div class="adsbox">'
-     /* 0. what this page is */
-     +'<div class="adshead"><h2>'+t('The ads bar','شريط الإعلانات')+'</h2>'
-     +'<p class="hint">'+t('A strip under the header with your pictures. Set it up in order: the bar, where it shows, then the pictures.','شريط تحت الهيدر فيه صورك. رتّبها بالترتيب: البار، يظهر فين، وبعدين الصور.')+'</p></div>'
-     /* 1. the switch and its settings */
-     +'<div class="adsec"><div class="adsech"><b>'+t('1 · The bar','١ · البار')+'</b><span class="hint">'+t('Under the header, above the page.','تحت الهيدر، فوق الصفحة.')+'</span></div>'
+     /* 1. the switch */
+     +'<div class="adsec"><div class="adsech"><b>'+t('The bar','البار')+'</b><span class="hint">'+t('Under the header, above the page.','تحت الهيدر، فوق الصفحة.')+'</span></div>'
      +'<label class="chk" style="margin:0"><input type="checkbox" name="on"'+(S.on?' checked':'')+'><span>'+t('Show the bar on the site','اعرض البار على الموقع')+'</span></label>'
-     +'<div class="adset">'
-     +'<label class="adf"><span>'+t('Show after (seconds)','يظهر بعد (ثواني)')+'</span><input type="number" min="0" max="30" step="1" data-set="delay" value="'+S.delay+'"></label>'
-     +'<label class="adf"><span>'+t('Change the picture every (seconds)','يغيّر الصورة كل (ثواني)')+'</span><input type="number" min="2" max="30" step="1" data-set="rotate" value="'+S.rotate+'"></label>'
-     +'<label class="adf"><span>'+t('Runs from','يبدأ من')+'</span><input type="datetime-local" data-set="from" value="'+esc(S.from)+'"></label>'
-     +'<label class="adf"><span>'+t('Runs until','لحد')+'</span><input type="datetime-local" data-set="to" value="'+esc(S.to)+'"></label>'
-     +'</div>'
-     +'<label class="chk" style="margin:10px 0 0"><input type="checkbox" data-set="close"'+(S.close?' checked':'')+'><span>'+t('A close button for the visitor','زرار إغلاق للزائر')+'</span></label>'
      +'<p class="hint">'+t('Every ad takes two pictures: the wide one for the computer (1920 × 1080) and the wide one for the phone (1080 × 1080).','كل إعلان محتاج صورتين: العريضة للكمبيوتر (1920 × 1080) والعريضة للموبايل (1080 × 1080).')+'</p></div>'
-     /* 4. the ads */
-     +'<div class="adsec"><div class="adsech"><b>'+t('2 · The ads','٢ · الإعلانات')+'<span class="adcount">'+real.length+'</span></b>'+'<span class="hint">'+t('Upload the ad pictures here: the computer picture and the phone picture for every ad.','هنا مكان رفع صور الإعلان: صورة الكمبيوتر وصورة الموبايل لكل إعلان.')+'</span>'
-     +'<button class="btn sm" type="button" id="adsadd">+ '+t('Add an ad','ضيف إعلان')+'</button></div>'
-     +(real.length?'':'<p class="hint adfirst">'+t('No ads yet: put the two pictures in the card below, then press Save.','لسه مفيش إعلانات: حط الصورتين في الكارت اللي تحت، وبعدين اضغط حفظ.')+'</p>')
-     +'<div class="adsrows">'+S.list.map(rowHTML).join('')+'</div>'
-     /* the whole list at a glance: number, both pictures, the link */
-     +'<ol class="adlist">'+S.list.map((r,i)=>{const a=!!(r.img||r.f1),b=!!(r.imgM||r.f2);
-        return '<li><button type="button" class="adlnk" data-goto="'+i+'"><b>'+(i+1)+'</b>'
-         +'<span class="adlstat '+(a&&b?'ok':'miss')+'">'+(a&&b?t('both pictures','الصورتين موجودين'):t('a picture is missing','فيه صورة ناقصة'))+'</span>'
-         +'<span class="adlseen" title="'+t('views','مشاهدات')+'">👁 '+(+r.v||0)+'</span>'
-         +'<span class="adlseen" title="'+t('clicks','ضغطات')+'">🖱 '+(+r.c||0)+'</span>'
-         +'<span class="adlnm">'+esc(String(r.href||'').trim()||t('no link','من غير لينك'))+'</span></button></li>'}).join('')+'</ol>'
-     +'<p class="adtot">'+t('All ads: ','كل الإعلانات: ')+'👁 '+S.list.reduce((n,r)=>n+(+r.v||0),0)+' '+t('views','مشاهدة')+' · 🖱 '+S.list.reduce((n,r)=>n+(+r.c||0),0)+' '+t('clicks','ضغطة')+'</p>'
-     +'</div>'
-     +'<div class="adsrows">'+S.list.map(rowHTML).join('')+'</div>'
      /* 2. the pages */
-     +'<div class="adsec"><div class="adsech"><b>'+t('3 · Where it shows','٣ · يظهر فين')+'</b><span class="hint">'+t('The home page only, until you tick another one.','الرئيسية بس، لحد ما تعلّم صفحة تانية.')+'</span></div>'
+     +'<div class="adsec"><div class="adsech"><b>'+t('Where it shows','يظهر فين')+'</b><span class="hint">'+t('The home page only, until you tick another one.','الرئيسية بس، لحد ما تعلّم صفحة تانية.')+'</span></div>'
      +'<div class="adpages">'+ADSPAGES.map(pp=>'<label class="chk"><input type="checkbox" data-page="'+pp[0]+'"'+(S.pages[pp[0]]?' checked':'')+'><span>'+t(pp[1],pp[2])+'</span></label>').join('')+'</div></div>'
      /* 3. how tall the bar is, on a computer and on a phone */
-     +'<div class="adsec"><div class="adsech"><b>'+t('4 · Size of the bar','٤ · حجم البار')+'</b><span class="hint">'+t('Drag and watch the preview; the picture stays whole inside it.','اسحب وشوف المعاينة؛ الصورة بتفضل كاملة جوّه.')+'</span></div>'
+     +'<div class="adsec"><div class="adsech"><b>'+t('Size of the bar','حجم البار')+'</b><span class="hint">'+t('Drag and watch the preview; the picture stays whole inside it.','اسحب وشوف المعاينة؛ الصورة بتفضل كاملة جوّه.')+'</span></div>'
      +'<div class="adsize">'
      +'<label class="adsl"><span>'+t('Computer','الكمبيوتر')+'</span><input type="range" min="120" max="1000" step="10" data-size="d" value="'+S.size.d+'"><b data-sizeout="d">'+S.size.d+' px</b></label>'
      +'<label class="adsl"><span>'+t('Phone','الموبايل')+'</span><input type="range" min="100" max="700" step="10" data-size="m" value="'+S.size.m+'"><b data-sizeout="m">'+S.size.m+' px</b></label>'
      +'</div>'
      +'<div class="adprev"><div class="adprevin" data-prev><i class="adsfill" data-fill></i><img data-previmg alt=""></div><span class="hint" data-prevnote>'+t('Preview','معاينة')+'</span></div></div>'
+     /* 4. the ads */
+     +'<div class="adsec"><div class="adsech"><b>'+t('The ads','الإعلانات')+'<span class="adcount">'+S.list.filter(r=>r.img||r.imgM||r.f1||r.f2).length+'</span></b>'
+     +'<button class="btn sm" type="button" id="adsadd">+ '+t('Add an ad','ضيف إعلان')+'</button></div>'
+     +(S.list.some(r=>r.img||r.imgM||r.f1||r.f2)?'':'<p class="hint adfirst">'+t('No ads yet: put the two pictures in the row below, then press Save.','لسه مفيش إعلانات: حط الصورتين في الصف اللي تحت، وبعدين اضغط حفظ.')+'</p>')
+     +'<div class="adsrows">'+S.list.map(rowHTML).join('')+'</div></div>'
      +'<p class="msg" id="adsm"></p><div class="row" style="margin-top:6px"><button class="btn" type="button" id="adssave">'+t('Save','حفظ')+'</button>'
      +(onDone?'<button class="btn ghost" type="button" id="adsc">'+t('Close','إغلاق')+'</button>':'')+'</div></div>';
     const cb=root.querySelector('input[name=on]');cb.onchange=()=>{S.on=cb.checked};
-    const add=()=>{S.list.push({img:'',imgM:'',href:'',f1:null,f2:null,v:0,c:0});draw()};
+    const add=()=>{S.list.push({img:'',imgM:'',href:'',f1:null,f2:null});draw()};
     root.querySelector('#adsadd').onclick=add;
     const a2=root.querySelector('#adsadd2');if(a2)a2.onclick=add;
     const cl=root.querySelector('#adsc');if(cl)cl.onclick=onDone;
     root.querySelectorAll('[data-page]').forEach(el=>el.onchange=()=>{S.pages[el.dataset.page]=el.checked});
-    /* the extra settings */
-    root.querySelectorAll('[data-set]').forEach(el=>{
-      const k=el.dataset.set;
-      const take=()=>{
-        if(k==='close'){S.close=el.checked;return}
-        if(k==='delay'||k==='rotate'){const n=Math.round(+el.value);const lo=k==='delay'?0:2,hi=k==='delay'?30:30;
-          S[k]=isFinite(n)?Math.max(lo,Math.min(hi,n)):(k==='delay'?0:5);el.value=S[k];return}
-        S[k]=el.value||'';
-      };
-      el.oninput=take;el.onchange=take;
-    });
-    /* the list jumps to the card it names */
-    root.querySelectorAll('[data-goto]').forEach(el=>el.onclick=()=>{
-      const c=root.querySelectorAll('.adsrows .adrow')[+el.dataset.goto];
-      if(c){c.scrollIntoView({block:'center',behavior:'smooth'});c.classList.add('adflash');setTimeout(()=>c.classList.remove('adflash'),900)}
-    });
     /* the two size sliders: the number follows the thumb and the preview redraws at once */
     const prev=root.querySelector('[data-prev]'),pimg=root.querySelector('[data-previmg]'),pfill=root.querySelector('[data-fill]');
     const pic0=(S.list[0]||{}),firstImg=(innerWidth<760?(pic0.imgM||pic0.img):(pic0.img||pic0.imgM))||'';
@@ -1315,16 +1271,10 @@ function adsForm(root,onDone){
       /* the picture he just picked shows in the slot at once, and the row is drawn again so the
          number next to «الإعلانات» and the ✓ line count it before he presses Save */
       const url=URL.createObjectURL(f);
-      window.__adsDirty=true;
       if(k===1){S.list[i].f1=f;S.list[i].img=url}else{S.list[i].f2=f;S.list[i].imgM=url}
       draw();
       const m0=root.querySelector('#adsm');
       if(m0){m0.className='msg';m0.textContent=t('Picture ready. Press Save to keep it.','الصورة جاهزة. اضغط حفظ عشان تتثبت.')}
-    });
-    root.querySelectorAll('[data-reset]').forEach(el=>el.onclick=()=>{
-      const i=+el.dataset.reset;S.list[i].v=0;S.list[i].c=0;draw();
-      const m0=root.querySelector('#adsm');
-      if(m0){m0.className='msg';m0.textContent=t('Counter cleared. Press Save to keep it.','العدّاد اتصفّر. اضغط حفظ عشان يتثبت.')}
     });
     root.querySelectorAll('[data-del]').forEach(el=>el.onclick=()=>{
       const i=+el.dataset.del;
@@ -1348,14 +1298,11 @@ function adsForm(root,onDone){
           if(r.f1){const j=await sendUpload(r.f1);if(!j||!j.path)throw new Error(t('The picture did not upload. Try again.','الصورة ما اترفعتش. جرّب تاني.'));img=j.path}
           if(r.f2){const j=await sendUpload(r.f2);if(!j||!j.path)throw new Error(t('The picture did not upload. Try again.','الصورة ما اترفعتش. جرّب تاني.'));imgM=j.path}
           if(!img&&!imgM)continue;
-          out.push({img:img,imgM:imgM,href:r.href||'',v:Math.max(0,Math.round(+r.v||0)),c:Math.max(0,Math.round(+r.c||0))});
+          out.push({img:img,imgM:imgM,href:r.href||''});
         }
-        const payload={on:S.on,list:out,pages:S.pages,size:{d:Math.round(+S.size.d)||480,m:Math.round(+S.size.m)||320},
-          delay:Math.max(0,Math.min(30,+S.delay||0)),rotate:Math.max(2,Math.min(30,+S.rotate||5)),close:!!S.close,
-          from:S.from||'',to:S.to||''};
-        const res=await api('/api/admin/ads','PUT',payload);
+        const res=await api('/api/admin/ads','PUT',{on:S.on,list:out,pages:S.pages,size:{d:Math.round(+S.size.d)||480,m:Math.round(+S.size.m)||320}});
         if(!res.ok)throw new Error(res.j.error||'Error');
-        if(DB)DB.ads=payload;
+        if(DB)DB.ads={on:S.on,list:out,pages:S.pages,size:{d:Math.round(+S.size.d)||480,m:Math.round(+S.size.m)||320}};
         btn.disabled=false;m.className='msg ok';m.textContent=t('Saved. The bar is on the site now.','اتحفظ. البار بقى على الموقع.');
         if(onDone)afterSave();
       }catch(err){btn.disabled=false;m.className='msg err';m.textContent=errT(err.message||'Error')}

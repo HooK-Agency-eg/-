@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr"><head><base href="/-/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Checkout | Hook</title><meta name="robots" content="noindex">
-<link rel="stylesheet" href="style.css?v=1.2"><style>
+<link rel="stylesheet" href="style.css?v=117"><style>
 /* the copy buttons in the payment step wear the site's outline style, not a squeezed orange pill */
 .paydet{display:flex;flex-wrap:wrap;align-items:center;gap:10px;width:100%}
 .paydet>span:first-child{flex:1 1 100%;font-size:.88rem;opacity:.72}
@@ -14,7 +14,7 @@
 <section class="phero"><div class="wrap"><span class="script" data-ar="آخر خطوة">Last step</span><h1 data-ar="تكميل الطلب">Checkout</h1>
 <p data-ar="راجع طلبك، اختار طريقة الدفع، وبعدها بنكمّل على واتساب.">Check your order, choose how you pay, then we finish on WhatsApp.</p></div></section>
 <section style="padding-top:10px"><div class="wrap" id="cowrap"><p>…</p></div></section>
-</main><script src="config.js?v=1.2"></script><script src="seed.js?v=1.2"></script><script src="app.js?v=1.2"></script><script src="storybook.js"></script><script src="custom.js"></script>
+</main><script src="config.js?v=117"></script><script src="seed.js?v=117"></script><script src="app.js?v=117"></script><script src="storybook.js"></script><script src="custom.js"></script>
 <script>
 /* the checkout page: the cart, the delivery details, how the customer pays, then WhatsApp.
    The order is saved on the server first (so it is in the dashboard and in the customer's account),
@@ -100,7 +100,13 @@ function draw(){
         +'<div id="ck-shiponly"'+(CK.ship?'':' hidden')+'>'
         +'<label><span>'+t('Governorate','المحافظة')+'</span><select id="ck-region"><option value="">'+t('Choose...','اختار...')+'</option>'
           +rg.map(g=>'<option value="'+esc(g.id)+'"'+(g.id===CK.region?' selected':'')+'>'+esc(L(g.name))+' — '+money(g.fee)+'</option>').join('')
+          +(postCfg().on===false?'':'<option value="__post"'+(CK.post?' selected':'')+'>'+esc(postLabel())+'</option>')
           +'<option value="__custom"'+(CK.custom?' selected':'')+'>'+t('My governorate is not listed — request custom shipping','محافظتي مش في القائمة — اطلب شحن مخصوص')+'</option></select></label>'
+        +'<div id="ck-postmode"'+(CK.post?'':' hidden')+'><p style="font-weight:700;margin:2px 0 6px">'+t('How do you want to get it from the post?','عايز تستلمها من البريد إزاي؟')+'</p>'
+          +(postCfg().branch===false?'':'<label class="chk"><input type="radio" name="ckpm" value="branch"'+(CK.postMode==='branch'?' checked':'')+'><span>'+t('I pick it up from the nearest post office','استلمها من أقرب مكتب بريد')+'</span></label>')
+          +'<label class="chk"><input type="radio" name="ckpm" value="door"'+(CK.postMode==='door'?' checked':'')+'><span>'+t('Deliver it to my door','توصيل لحد باب البيت')+'</span></label>'
+          +(postCfg().askGov===false?'':'<label style="margin-top:6px"><span>'+t('Which governorate is the post office in?','المحافظة اللي فيها مكتب البريد')+'</span><select id="ck-postgov"><option value="">'+t('Choose...','اختار...')+'</option>'+postGovs().map(g=>'<option value="'+esc(g.id)+'"'+(g.id===CK.postGov?' selected':'')+'>'+esc(g.name)+'</option>').join('')+'</select></label>')
+          +'<p class="hint">'+esc(postNote())+'</p></div>'
         +'<div id="ck-custom"'+(CK.custom?'':' hidden')+'><label><span>'+t('Write the governorate or the place','اكتب المحافظة أو المكان')+'</span><input id="ck-place" value="'+esc(CK.place||'')+'" placeholder="'+t('e.g. Marsa Matrouh, or a village near Damanhour','مثلاً: مرسى مطروح، أو قرية جنب دمنهور')+'"></label><p class="hint">'+t('We will work out the shipping for it and message you before anything is sent.','هنحسب الشحن ونبعتلك قبل ما نبدأ التنفيذ.')+'</p></div>'
         +'<label id="ck-addrl"><span>'+t('Address in detail','العنوان بالتفصيل')+'</span><textarea id="ck-addr" rows="2" autocomplete="street-address">'+esc(CK.address)+'</textarea></label>'
         +'<label><span id="ck-arealab">'+t('Area','المنطقة')+'</span><input id="ck-area" value="'+esc(CK.area||'')+'"></label>'
@@ -212,6 +218,7 @@ function savedAddrHTML(){
 /* the money lines of the summary, on their own, so a quantity change can rewrite them without touching the page */
 function shipLineHTML(c){
   if(!CK.ship)return t('Pickup from the branch','استلام من الفرع');
+  if(CK.post)return t('Egyptian Post','البريد المصري')+' — '+(CK.postMode==='branch'?t('pick up from the post office','استلام من مكتب البريد'):CK.postMode==='door'?t('delivery to the door','توصيل للباب'):t('choose how you get it','اختار طريقة الاستلام'))+' — '+(postGovName()?postGovName()+' — ':'')+t('shipping set after review','الشحن يتحدد بعد المراجعة');
   if(CK.custom)return t('set after we agree','يتحدد بعد الاتفاق');
   if(!CK.region)return t('Choose your governorate','اختار المحافظة');
   return c.fee?money(c.fee):'<b class="free">'+t('Free','مجاني')+'</b>';
@@ -223,7 +230,7 @@ function sumRowsHTML(c){
     +(c.auto?'<div class="sr"><span>🎁 '+t('Automatic offer','عرض تلقائي')+'</span><b>−'+money(c.auto)+'</b></div>':'')
     +'<div class="sr" id="shipline"><span>'+t('Shipping','الشحن')+'</span><b>'+shipLineHTML(c)+'</b></div>'
     +(c.extra?'<div class="sr"><span>'+esc(extraFeeName())+'</span><b>+'+money(c.extra)+'</b></div>':'')
-    +'<div class="sr total"><span id="totlab">'+(CK.ship&&CK.custom?t('Total for the products','إجمالي المنتجات'):t('Total','الإجمالي'))+'</span><b>'+money(c.total)+'</b></div>'
+    +'<div class="sr total"><span id="totlab">'+(CK.ship&&(CK.custom||CK.post)?t('Total for the products','إجمالي المنتجات'):t('Total','الإجمالي'))+'</span><b>'+money(c.total)+'</b></div>'
     +(CK.pay==='cod'?'<div class="sr dep"><span>'+t('Deposit '+pct()+'% now','عربون '+pct()+'% دلوقتي')+'</span><b id="depline">'+money(dep)+'</b></div><div class="sr dep"><span>'+t('On delivery','عند الاستلام')+'</span><b id="dueline">'+money(due)+'</b></div>':'')
     +(CK.ship&&CK.custom?'<p class="hint" id="custnote">'+t('The shipping for your place is not in the list, so we agree it with you on WhatsApp before anything is paid.','الشحن لمكانك مش في القايمة، فبنتفق عليه معاك على واتساب قبل أي دفع.')+'</p>':'');
 }
@@ -259,7 +266,9 @@ function bind(){
   const sh=$('ck-ship');
   if(sh)sh.onchange=()=>{CK.ship=sh.checked;saveCK();draw()};
   const rgsel=$('ck-region');
-  if(rgsel)rgsel.onchange=()=>{const v=rgsel.value;CK.custom=v==='__custom';CK.region=CK.custom?'':v;saveCK();$('ck-custom').hidden=!CK.custom;applyPostMode();paintSum()};
+  if(rgsel)rgsel.onchange=()=>{const v=rgsel.value;CK.post=v==='__post';CK.custom=v==='__custom';CK.region=(v==='__custom'||v==='__post')?'':v;saveCK();$('ck-custom').hidden=!CK.custom;const pm=$('ck-postmode');if(pm)pm.hidden=!CK.post;applyPostMode();paintSum()};
+  document.querySelectorAll('[name=ckpm]').forEach(r=>r.onchange=()=>{if(r.checked){CK.postMode=r.value;saveCK();applyPostMode();paintSum()}});
+  const pgv=$('ck-postgov');if(pgv)pgv.onchange=()=>{CK.postGov=pgv.value;saveCK();paintSum()};
   box.querySelectorAll('input[name=paym]').forEach(r=>r.onchange=()=>{CK.pay=r.value;saveCK();draw()});
   const shot=$('shot');
   if(shot)shot.onchange=()=>{const f=shot.files[0];if(!f)return;
@@ -281,17 +290,20 @@ function bind(){
   applyPostMode();
   paintSum();
 }
-/* the delivery card says the same thing whatever the customer picks: everything goes to his address.
-   (The Egyptian Post choice that used to sit here is gone; nothing on the page mentions it.) */
+/* picking it up at the post office: the home-address questions have no answer to give, so they go away.
+   Nothing is cleared — the values stay in CK, so switching back to the door brings them back as they were. */
 function applyPostMode(){
+  const br=!!(CK.post&&CK.postMode==='branch');
+  /* the banner at the top of the delivery card follows the choice, so the page never says "to your address"
+     right above a form that just stopped asking for one */
   const bt=$('ck-bant'),bs=$('ck-bans');
   if(bt&&bs){
-    bt.textContent='🛵 '+t('Delivered to your address','التوصيل على عنوانك');
-    bs.textContent=t('Delivery is part of every order.','التوصيل جزء من كل طلب.');
+    bt.textContent=br?('📮 '+t('Pick up from the post office','الاستلام من مكتب البريد')):('🛵 '+t('Delivered to your address','التوصيل على عنوانك'));
+    bs.textContent=br?t('You collect it yourself, and the shipping is set after we review the order.','هتستلمها بنفسك من المكتب، والشحن بيتحدد بعد ما نراجع الطلب.'):t('Delivery is part of every order.','التوصيل جزء من كل طلب.');
   }
-  ['ck-addrl','ck-floorl','ck-aptl','ck-keepl'].forEach(id=>{const el=$(id);if(el)el.style.display=''});
+  ['ck-addrl','ck-floorl','ck-aptl','ck-keepl'].forEach(id=>{const el=$(id);if(el)el.style.display=br?'none':''});
   const al=$('ck-arealab');
-  if(al)al.textContent=t('Area','المنطقة');
+  if(al)al.textContent=br?t('The area the nearest post office is in','المنطقة اللي فيها أقرب مكتب بريد'):t('Area','المنطقة');
 }
 function paintSum(){
   const c=calc(),line=$('shipline');
@@ -302,7 +314,7 @@ function paintSum(){
   const dp=depOf(c),du=Math.round((c.total-dp)*100)/100;
   const setv=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=money(v)};
   setv('depline',dp);setv('dueline',du);setv('pdep',dp);setv('pdue',du);
-  const lab=$('totlab');if(lab)lab.textContent=(CK.ship&&CK.custom)?t('Total for the products','إجمالي المنتجات'):t('Total','الإجمالي');
+  const lab=$('totlab');if(lab)lab.textContent=(CK.ship&&(CK.custom||CK.post))?t('Total for the products','إجمالي المنتجات'):t('Total','الإجمالي');
 }
 window.onCartChange=()=>{
   if(BUSY)return;
@@ -321,6 +333,14 @@ async function guestUpload(file){
 }
 
 /* ---------- sending the order ---------- */
+/* the governorate the customer names for an Egyptian Post order, in the language he is reading */
+/* the Egyptian Post settings he controls from the admin (shipping page) */
+function postCfg(){return (DB&&DB.shipping&&DB.shipping.post)||{}}
+function postLabel(){const p=postCfg();return (p.label&&(L(p.label)||''))||t('Egyptian Post — the shipping is set after we review the order','البريد المصري — الشحن يتحدد بعد المراجعة')}
+function postNote(){const p=postCfg();return (p.note&&(L(p.note)||''))||t('Either way the shipping is set after we review the order.','في الحالتين الشحن بيتحدد بعد ما نراجع الطلب.')}
+/* the post office choice: every governorate of Egypt, not the delivery regions of the panel */
+function postGovs(){const g=window.HOOK_GOVS||[];return g.map(x=>({id:x[0],name:ar()?x[2]:x[1]}))}
+function postGovName(){const g=postGovs().find(x=>x.id===CK.postGov);return g?g.name:''}
 /* the "continue without an account" button in the dialog comes back here */
 window.__resumeSubmit=()=>submit();
 async function submit(){
@@ -331,6 +351,8 @@ async function submit(){
   /* a story order carries the child's details; it cannot go without them */
   if(window.SB){const miss=SB.missing();if(miss.length){err.textContent=t('Go back to the story and finish the child\u2019s name, photo and dedication.','ارجع للقصة وكمّل اسم الطفل وصورته والإهداء.');return}}
   if(CK.ship&&CK.custom&&!(CK.place||'').trim()){err.textContent=t('Write the governorate or the place you want it shipped to.','اكتب المحافظة أو المكان اللي عايز نشحن له.');return}
+  if(CK.ship&&CK.post&&!CK.postMode){err.textContent=t('Choose how you get it from the post: the post office or your door.','اختار طريقة الاستلام من البريد: مكتب البريد ولا توصيل للباب.');return}
+  if(CK.ship&&CK.post&&postCfg().askGov!==false&&!CK.postGov){err.textContent=t('Choose the governorate the post office is in.','اختار المحافظة اللي فيها مكتب البريد.');return}
   if(CK.pay==='cod'&&!SHOT){err.textContent=t('Upload the photo of the '+pct()+'% deposit first.','ارفع صورة تحويل العربون '+pct()+'% الأول.');return}
   BUSY=true;const btn=$('go'),lab=btn.textContent;btn.disabled=true;btn.textContent=t('Sending...','بيتبعت...');
   let receipt='';/* the id of the private file, never a public link */
@@ -343,14 +365,14 @@ async function submit(){
   }
   const body={items:cartItems(),story:(window.SB?SB.collect():[]),coupon:CP?CP.code:'',lang:ar()?'ar':'en',email:(CK.email||'').trim(),pay:payFix(CK.pay),receiptId:receipt,
     pickup:!CK.ship,name:(CK.name||'').trim(),phone:(CK.phone||'').trim(),
-    ship:CK.ship?{name:(CK.name||'').trim(),phone:(CK.phone||'').trim(),region:CK.custom?'custom':CK.region,custom:CK.custom?(CK.place||'').trim():'',address:(CK.address||'').trim(),area:(CK.area||'').trim(),floor:(CK.floor||'').trim(),apt:(CK.apt||'').trim(),notes:(CK.notes||'').trim(),email:(CK.email||'').trim()}:null};
+    ship:CK.ship?{name:(CK.name||'').trim(),phone:(CK.phone||'').trim(),postMode:CK.post?(CK.postMode||''):'',postGov:CK.post?(CK.postGov||''):'',postGovName:CK.post?postGovName():'',region:CK.post?'post':(CK.custom?'custom':CK.region),custom:CK.custom?(CK.place||'').trim():'',address:(CK.post&&CK.postMode==='branch')?'':(CK.address||'').trim(),area:(CK.area||'').trim(),floor:(CK.floor||'').trim(),apt:(CK.apt||'').trim(),notes:(CK.notes||'').trim(),email:(CK.email||'').trim()}:null};
   let r=null,j={};
   try{r=await post('/api/order',body);j=await r.json()}catch(x){}
   btn.disabled=false;btn.textContent=lab;BUSY=false;
   if(!r||!r.ok){err.textContent=r?ordErr(j):t('Could not send the order. Check your connection and try again.','معرفناش نبعت الطلب. اتأكد من النت وجرّب تاني.');return}
   /* the order is on the server now */
   const rg=regions().find(g=>g.id===CK.region);
-  const shipLine=body.ship?(CK.custom?(CK.place||'').trim()+' — '+(CK.address||'').trim():(rg?L(rg.name):'')+' — '+(CK.address||'').trim()):'';
+  const shipLine=body.ship?(CK.post?t('Egyptian Post','البريد المصري')+' — '+(CK.postMode==='branch'?t('pick up from the post office','استلام من مكتب البريد'):t('delivery to the door','توصيل للباب'))+' — '+(postGovName()?postGovName()+' — ':'')+(CK.postMode==='branch'?((CK.area||'').trim()||t('pick up from the post office','استلام من مكتب البريد')):(CK.address||'').trim()):(CK.custom?(CK.place||'').trim()+' — '+(CK.address||'').trim():(rg?L(rg.name):'')+' — '+(CK.address||'').trim())):'';
   SENT={id:j.id,inv:j.inv,guest:!ME,total:j.total,subtotal:j.subtotal,discount:j.discount,pay:CK.pay,pickup:!CK.ship,coupon:CP?CP.code:'',cpWhere:CP?cpWhere(CP):'',dep:+(j.dep||0),due:+(j.due||0),
     receipt:(j.receipt||''),items:cart.map(i=>{const p=prod(i.id);return{name:L(p.name),q:i.q,total:lineTotal(p,i.q,i.s,i.l,cartQ(i.id),i.m),opt:optLabel(p,i)}}),
     ship:body.ship?{name:body.ship.name,phone:body.ship.phone,custom:CK.custom,fee:CK.custom?0:(rg?+rg.fee:0),line:shipLine}:null};

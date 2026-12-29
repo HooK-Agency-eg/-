@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr"><head><base href="/-/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Product | Hook</title>
-<link rel="stylesheet" href="style.css?v=1.2"><link rel="canonical" href="https://hook-agency-eg.github.io/-/product/"></head><body>
+<link rel="stylesheet" href="style.css?v=117"><link rel="canonical" href="https://hook-agency-eg.github.io/-/product/"></head><body>
 <main>
 <section style="padding-top:30px"><div class="wrap" id="pd"></div></section>
 <section style="padding-top:0"><div class="wrap" id="more"></div></section>
-</main><script src="config.js?v=1.2"></script><script src="seed.js?v=1.2"></script><script src="app.js?v=1.2"></script><script src="storybook.js"></script>
+</main><script src="config.js?v=117"></script><script src="seed.js?v=117"></script><script src="app.js?v=117"></script><script src="storybook.js"></script>
 <script>
 /* one product with all its details: options, quantity offers, demo (systems), laptop preview (stickers), reviews and similar products */
 const PID=new URLSearchParams(location.search).get('id')||'';
@@ -161,7 +161,7 @@ function draw(){
      +(L(p.spec)?'<p class="spec">'+esc(L(p.spec))+'</p>':'')
      +(L(p.desc)?'<p style="margin-top:10px">'+esc(L(p.desc))+'</p>':'')
      +(sys&&p.license==='both'?'<div class="licpick" role="radiogroup"><label><input type="radio" name="lic" value="buy"'+(LC==='buy'?' checked':'')+'> '+t('Buy once','شراء مرة واحدة')+' · '+fm(optPrice(p,SZ,'buy'))+' '+cur()+'</label><label><input type="radio" name="lic" value="rent"'+(LC==='rent'?' checked':'')+'> '+t('Rent','إيجار')+' · '+fm(optPrice(p,SZ,'rent'))+' '+cur()+' / '+perTxt(p)+'</label></div>':(sys?'<p class="lic">'+esc(licTxt(p))+'</p>':''))
-     +(p.sizes.length?'<label style="margin-top:8px"><span>'+t('Size','المقاس')+'</span><select id="szsel">'+p.sizes.map(z=>{const s=zStock(p,z.n),zo=s!==null&&s<=0,okz=sizeOk(p,z.n),okm=matOk(p,z.n,MT),cell=pmOf(p,z.n,MT),pv=cell!==null?cell:(+z.p>0?optPrice(p,z.n,LC,MT):0);return '<option value="'+esc(z.n)+'"'+(z.n===SZ?' selected':'')+(zo||!okm||!okz?' disabled':'')+'>'+'\u2066'+esc(z.n)+'\u2069'+(zo?' ('+t('sold out','خلص')+')':(!okz?t(' (not available)',' (مش متاح)'):(!okm?' ('+t('not in this material','مش متاح بالخامة دي')+')':'')))+'</option>'}).join('')+'</select></label>':'')
+     +(p.sizes.length?'<label style="margin-top:8px"><span>'+t('Size','المقاس')+'</span><select id="szsel">'+p.sizes.map(z=>{const s=zStock(p,z.n),zo=s!==null&&s<=0,okz=sizeOk(p,z.n),okm=matOk(p,z.n,MT),cell=pmOf(p,z.n,MT),pv=cell!==null?cell:(+z.p>0?optPrice(p,z.n,LC,MT):0);return '<option value="'+esc(z.n)+'"'+(z.n===SZ?' selected':'')+(zo||!okm||!okz?' disabled':'')+'>'+esc(z.n)+(pv>0?' - '+fm(pv)+' '+cur():'')+(zo?' ('+t('sold out','خلص')+')':(!okz?t(' (not available)',' (مش متاح)'):(!okm?' ('+t('not in this material','مش متاح بالخامة دي')+')':'')))+'</option>'}).join('')+'</select></label>':'')
      +matChips(p)
      +(noPrice?'':'<div class="price" style="margin:12px 0">'+(on?'<s>'+fm(base)+'</s> ':'')+fm(price)+' '+cur()+'<small style="font-size:.9rem;font-weight:600"> '+(sys?(lic==='rent'?'/ '+perTxt(p):t('one-time','مرة واحدة')):per?'/ '+unitTxt(p.unit,1):esc(L(p.per)))+'</small>'+(on?' <span class="dbadge" style="position:static">-'+discPct(p)+'%</span>':'')+'</div>')
      +(p.tiers&&p.tiers.length?'<p class="tiers">📦 '+t('Buy more, pay less: ','كل ما تاخد أكتر تدفع أقل: ')+esc(tierTxt(p))+'</p>':'')

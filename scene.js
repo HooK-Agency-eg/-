@@ -38,32 +38,13 @@ function sp3(){const g=new THREE.Group(),m=new THREE.MeshPhongMaterial({color:0x
   return g}
 const ZS=[.3,.4,.52,.66],MAKE=[sp0,sp1,sp2,sp3];
 
-/* ---------- five fish, each frozen inside a block of clear ice ----------
-   The ice is a thin see-through box with its edges drawn, never a white slab: the fish sits inside it and reads
-   through the ice. Every block is its own size, and the five start spread across the width in five bands so
-   they never begin piled on top of each other. */
-const ICE_N=5,cubes=[];
-const iceM=new THREE.MeshPhongMaterial({color:0xd8f0f6,specular:0xffffff,shininess:150,transparent:true,opacity:.22,depthWrite:false});
-const iceEdge=new THREE.LineBasicMaterial({color:0xc8ecf4,transparent:true,opacity:.5});
-const boxG=new THREE.BoxGeometry(1,1,1),edgeG=new THREE.EdgesGeometry(boxG);
-for(let i=0;i<ICE_N;i++){
-  const s=.85+Math.random()*.7;                      /* a different size for every block */
-  const g=new THREE.Group();
-  const body=new THREE.Mesh(boxG,iceM);body.scale.set(1.6*s,.98*s,1.1*s);g.add(body);
-  const ed=new THREE.LineSegments(edgeG,iceEdge);ed.scale.copy(body.scale);g.add(ed);
-  /* the fish, small and still: frozen, so it never wags its tail */
-  const f=MAKE[i%MAKE.length]();f.scale.setScalar(.3*s);f.position.set(0,0,.05);f.rotation.z=.07;f.rotation.y=.22;
-  g.add(f);S.add(g);
-  const band=(i+.5)/ICE_N*2-1;                       /* -0.8 … +0.8 across the screen */
-  cubes.push({g,s,f,
-    x:band*HW*.76+(Math.random()-.5)*HW*.14,
-    y:(Math.random()*2-1)*HH*.6,
-    z:-2.4+Math.random()*2.2,
-    vx:(Math.random()<.5?-1:1)*(.2+Math.random()*.35),
-    vy:(Math.random()-.5)*.22,
-    rx:(Math.random()-.5)*.26,rz:(Math.random()-.5)*.26,
-    ax:(Math.random()-.5)*.2,az:(Math.random()-.5)*.2,
-    seed:Math.random()*100});
+/* ---------- 12 fish ---------- */
+const fish=[];
+for(let i=0;i<12;i++){
+  const g=new THREE.Group(),v=MAKE.map(f=>{const x=f();g.add(x);x.scale.setScalar(.0001);return x});
+  const f={g,v,s:[1,0,0,0],k:.85+Math.random()*.3,seed:Math.random()*100,dir:Math.random()<.5?-1:1,sp:.9+Math.random()*1.1,
+    x:(Math.random()*2-1)*10,y:(Math.random()*2-1)*5,z:-3+Math.random()*5,vx:0,vy:0,y0:0};
+  f.y0=f.y;f.vx=f.dir*f.sp;g.rotation.y=f.dir>0?0:Math.PI;S.add(g);fish.push(f);
 }
 
 /* ---------- hook (small) ---------- */
@@ -76,53 +57,12 @@ const ring=new THREE.Mesh(new THREE.TorusGeometry(.26,.07,10,24),steel);ring.pos
 hook.position.y=-3.45;pivot.add(hook);
 /* how much longer the rope gets when it hangs from the ads bar instead of the header */
 const ROPE=2.6;
-
-/* ---------- the Christmas tree (the Christmas build only) ----------
-   It hangs from the same line as the hook: a rope from the ceiling, then a small tree with three green tiers,
-   a warm star and a few baubles. It swings on its own rope, follows the pointer, sits on the opposite side of
-   the screen from the hook (so in Arabic, where the hook moves to the left, the tree moves to the right),
-   is a little smaller on the inner pages, and never reaches down over the headline. */
-let tree=null,tpivot=null,tline=null,TREESC=1;
-if(window.HOOK_XMAS){
-  tpivot=new THREE.Group();S.add(tpivot);
-  tline=mk(cyl,new THREE.MeshBasicMaterial({color:0xfffdef,transparent:true,opacity:.7}),[.022,80,.022],[0,40,0]);tpivot.add(tline);
-  tree=new THREE.Group();
-  const green=new THREE.MeshPhongMaterial({color:0x14795a,emissive:0x0b3f30,emissiveIntensity:.45,shininess:35});
-  const trunkM=new THREE.MeshPhongMaterial({color:0x6b4326,emissive:0x2a1a0e,emissiveIntensity:.3,shininess:20});
-  const gold=new THREE.MeshBasicMaterial({color:0xffd873});
-  const orn=new THREE.MeshPhongMaterial({color:0xfe502d,emissive:0xfe502d,emissiveIntensity:.55,shininess:80});
-  const cream=new THREE.MeshPhongMaterial({color:0xfffdef,emissive:0xfffdef,emissiveIntensity:.35,shininess:90});
-  tree.add(mk(cyl,trunkM,[.11,.42,.11],[0,-1.62,0]));
-  [[1.02,1.35,-.62],[.82,1.2,.22],[.6,1.05,.92]].forEach(function(t){tree.add(mk(cone,green,[t[0],t[1],t[0]],[0,t[2],0]))});
-  /* the star on the very top, with a soft glow behind it */
-  tree.add(mk(sph,gold,[.15,.15,.15],[0,1.62,0]));
-  tree.add(mk(sph,new THREE.MeshBasicMaterial({color:0xfff3c4,transparent:true,opacity:.28}),[.4,.4,.4],[0,1.62,0]));
-  /* baubles on the tiers, front and back so they read from any angle */
-  [[.62,-.42,.55],[-.55,-.28,.5],[.4,.05,.62],[-.35,.22,.5],[.22,.62,.42],[-.5,-.7,.4]].forEach(function(b,i){
-    const m=(i%2)?orn:cream;tree.add(mk(sph,m,[.11,.11,.11],[b[0],b[1],b[2]]));
-    tree.add(mk(sph,m,[.09,.09,.09],[b[0]*.8,b[1],-b[2]]));
-  });
-  /* the short rope from the ceiling down to the star, so the tree reads as hanging from the line */
-  tree.add(mk(cyl,new THREE.MeshBasicMaterial({color:0xfffdef,transparent:true,opacity:.75}),[.02,.62,.02],[0,1.98,0]));
-  tree.position.y=-1.32;
-  tpivot.add(tree);
-}
 const line=mk(cyl,new THREE.MeshBasicMaterial({color:0xfffdef,transparent:true,opacity:.7}),[.025,80,.025],[0,40,0]);pivot.add(line);
 S.add(pivot);
 
 /* ---------- pointer ---------- */
 let mx=1e3,my=1e3,nx=0,ny=0;
-/* how fast the pointer is going, in scene units a second: the push on a block of ice is that speed, so a slow
-   drag nudges it and a quick flick throws it across the water */
-const PV={x:0,y:0,ax:0,ay:0,t:0};
-addEventListener('pointermove',e=>{
-  const t=performance.now();
-  nx=e.clientX/innerWidth*2-1;ny=-(e.clientY/innerHeight*2-1);mx=nx*HW;my=ny*HH;
-  if(PV.t){const d=Math.max(.008,(t-PV.t)/1000);
-    const vx=(mx-PV.x)/d,vy=(my-PV.y)/d;
-    PV.ax=PV.ax*.4+vx*.6;PV.ay=PV.ay*.4+vy*.6}
-  PV.x=mx;PV.y=my;PV.t=t;
-});
+addEventListener('pointermove',e=>{nx=e.clientX/innerWidth*2-1;ny=-(e.clientY/innerHeight*2-1);mx=nx*HW;my=ny*HH});
 document.addEventListener('pointerleave',()=>{mx=my=1e3});
 addEventListener('touchend',()=>{mx=my=1e3});
 
@@ -163,51 +103,27 @@ function frame(now){
   /* the hook hangs from that edge, not from the middle of the screen: scroll and it goes with the bar */
   pivot.position.set(hx,topY,0);
   pivot.rotation.z=Math.sin(tm*.9)*.07;hook.rotation.y=Math.sin(tm*.6)*.9+nx*.35;hook.rotation.x=-ny*.12;
-  /* the tree: same ceiling, the other side of the screen, its own slow swing, smaller on the inner pages */
-  if(tpivot){
-    const inner=!/^\/-?\/?$/.test(location.pathname)&&location.pathname.indexOf('/-/')===0&&location.pathname!=='/-/';
-    TREESC=narrow?.46:(inner?.56:.8);
-    tpivot.position.set(-hx,topY,0);
-    tpivot.rotation.z=Math.sin(tm*.7+.8)*.045+nx*.02;
-    tree.scale.setScalar(TREESC);
-    tree.rotation.y=Math.sin(tm*.35)*.35+nx*.25;
-    tree.position.y=-1.32*TREESC;
-  }
-  /* the pointer speed dies away the moment the pointer stops moving */
-  if(now-PV.t>140){PV.ax*=.7;PV.ay*=.7}
-  const pmy=my>500?my:(HH-(my-topY)/K);
-  /* the ice blocks: a slow float of their own, a push from the pointer that is as hard as the pointer is fast,
-     a bounce off the top and the bottom, and a bounce plus a spin at the two sides. Nothing ever wraps around,
-     so a block never jumps from one side of the screen to the other. */
-  for(let ci=0;ci<cubes.length;ci++){
-    const c=cubes[ci];
-    c.vy+=Math.sin(tm*.5+c.seed)*.015*dt*60*.016;
-    const dx=c.x-mx,dy=c.y-pmy,d=Math.hypot(dx,dy),RAD=4.4+c.s;
-    if(d<RAD){
-      const near=1-d/RAD, psp=Math.min(16,Math.hypot(PV.ax,PV.ay));
-      const push=(2.2+psp*1.15)*near;
-      c.vx+=dx/(d||1)*push*dt;c.vy+=dy/(d||1)*push*dt;
-      c.az+=dx/(d||1)*push*dt*.5;c.ax-=dy/(d||1)*push*dt*.5;
-    }
-    /* a light shove apart, so two blocks never sit on top of each other */
-    for(let cj=ci+1;cj<cubes.length;cj++){
-      const o=cubes[cj],ox=c.x-o.x,oy=c.y-o.y,od=Math.hypot(ox,oy),md=1.5*(c.s+o.s);
-      if(od<md&&od>.001){const k=(1-od/md)*2.4*dt,ux=ox/od,uy=oy/od;
-        c.vx+=ux*k;c.vy+=uy*k;o.vx-=ux*k;o.vy-=uy*k}
-    }
-    const sp2=Math.hypot(c.vx,c.vy);if(sp2>7){c.vx*=7/sp2;c.vy*=7/sp2}
-    c.x+=c.vx*dt;c.y+=c.vy*dt;
-    const limX=Math.max(1.2,HW-1.35*c.s),limY=Math.max(1,HH-1.05*c.s);
-    if(c.x>limX){c.x=limX;c.vx=-Math.abs(c.vx)*.68;c.az+=1.8}
-    else if(c.x<-limX){c.x=-limX;c.vx=Math.abs(c.vx)*.68;c.az-=1.8}
-    if(c.y>limY){c.y=limY;c.vy=-Math.abs(c.vy)*.68;c.ax+=1.3}
-    else if(c.y<-limY){c.y=-limY;c.vy=Math.abs(c.vy)*.68;c.ax-=1.3}
-    /* the spin: a little friction, and a slow settle so the ice never tumbles forever */
-    const damp=1-Math.min(1,dt*.9);
-    c.ax*=damp;c.az*=damp;c.rx+=c.ax*dt;c.rz+=c.az*dt;
-    c.rx=Math.max(-.7,Math.min(.7,c.rx));c.rz=Math.max(-.7,Math.min(.7,c.rz));
-    c.g.position.set(c.x,topY-(HH-c.y)*K,c.z);
-    c.g.rotation.set(c.rx,Math.sin(tm*.3+c.seed)*.14,c.rz);
+  const R2=3.3;
+  for(const f of fish){
+    f.v.forEach((v,i)=>{f.s[i]+=((i==zone?1:0)-f.s[i])*Math.min(1,dt*3);const k=f.s[i];v.visible=k>.02;v.scale.setScalar(Math.max(.0001,ZS[i]*f.k*k))});
+    const cruise=f.sp*(zone==3?.45:zone==2?.8:1);
+    f.vx+=(f.dir*cruise-f.vx)*Math.min(1,dt*.8);
+    f.vy+=((Math.cos(tm*.7+f.seed)*.5+(f.y0-f.y)*.3)-f.vy)*Math.min(1,dt*1.2);
+    /* the pointer, put back into the fish's own coordinates so a touch still lands on the fish */
+    const pmy=my>500?my:(HH-(my-topY)/K);
+    const dx=f.x-mx,dy=f.y-pmy,d=Math.hypot(dx,dy);
+    if(d<R2){const k=(1-d/R2)*34*dt;f.vx+=dx/(d||1)*k;f.vy+=dy/(d||1)*k}
+    const sp=Math.hypot(f.vx,f.vy);if(sp>9){f.vx*=9/sp;f.vy*=9/sp}
+    if(Math.abs(f.vx)>3)f.dir=Math.sign(f.vx);
+    f.x+=f.vx*dt;f.y+=f.vy*dt;
+    if(f.x>HW+3)f.x=-HW-3;else if(f.x<-HW-3)f.x=HW+3;
+    if(f.y>HH-.6){f.y=HH-.6;f.vy=-Math.abs(f.vy)}else if(f.y<-HH+.6){f.y=-HH+.6;f.vy=Math.abs(f.vy)}
+    f.g.position.set(f.x,topY-(HH-f.y)*K,f.z);
+    const ty=f.vx>=0?0:Math.PI;let dr=ty-f.g.rotation.y;if(dr>Math.PI)dr-=2*Math.PI;if(dr<-Math.PI)dr+=2*Math.PI;
+    f.g.rotation.y+=dr*Math.min(1,dt*7);f.g.rotation.z=Math.max(-.5,Math.min(.5,f.vy*.09*(f.vx>=0?1:-1)));
+    const run=Math.min(2.5,sp/2+.6);
+    for(let i=0;i<3;i++){const tl=f.v[i].userData.tail;if(tl)tl.rotation.y=Math.sin(tm*7*run+f.seed)*.5}
+    const j=f.v[3];if(j.visible){j.scale.y=ZS[3]*f.k*f.s[3]*(1+Math.sin(tm*2+f.seed)*.12);j.userData.tent.forEach((p,n)=>p.rotation.z=Math.sin(tm*2+n+f.seed)*.25)}
   }
   /* nothing is drawn above the ceiling: the hook's line and anything that overshoots stay behind the bar */
   R.setScissorTest(true);R.setScissor(0,0,innerWidth,Math.max(0,innerHeight-CEIL));
