@@ -974,14 +974,14 @@ function offlineState(){
   }
   if(ME){$('acct').href=isTeam()?adminHome(ME):'/-/login/';$('acct').title=ME.username}
   loadCart();window.AUTH_DONE=1;renderCheckout();try{renderCart();askCart()}catch(e){}try{askEmailIfNeeded()}catch(e){}document.dispatchEvent(new Event('auth'));
-  if(ME)await loadScript('user.js?v=1.2');
-  if(isTeam())loadScript('admin.js?v=1.2');
+  if(ME)await loadScript('user.js?v=1.3');
+  if(isTeam())loadScript('admin.js?v=1.3');
   /* the 3D background is the heaviest file: it loads only after the page is ready and the phone is idle,
      and inside the app only on the home page (store pages stay light and fast) */
   /* 600 KB of three.js for a decoration: it is skipped on phones (where the sea is a strip behind the text),
      on a slow or data-saving connection, and when the visitor asked for less motion */
   const slow=navigator.connection&&(navigator.connection.saveData||/2g/.test(navigator.connection.effectiveType||''));
-  const noSea=innerWidth<760||matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const noSea=matchMedia('(prefers-reduced-motion:reduce)').matches;
   if(!quiet&&!slow&&!noSea){const go=()=>loadScript('three.min.js').then(()=>loadScript('scene.js'));
     const idle=()=>('requestIdleCallback' in window)?requestIdleCallback(go,{timeout:2500}):setTimeout(go,600);
     document.readyState==='complete'?idle():addEventListener('load',idle,{once:true})}

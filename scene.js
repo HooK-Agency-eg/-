@@ -2,6 +2,9 @@
 if(typeof THREE==='undefined')return;
 let R;try{R=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'})}catch(e){return}
 const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* the admin screens keep the plain sea: no tree and no ice there. The snow is gated the same way in app.js,
+   and the page name is checked too, so a panel page that has not put its script in yet is still caught. */
+const XADM=document.documentElement.classList.contains('adm')||!!document.querySelector('script[src*="admin-ui"]')||/(^|\/)(store|orders|dashboard|accounts|coupons|shipping|log|support|finance|stock|portrait|watermark|reviews|requests|storybook)\/?$/.test(location.pathname);
 R.setPixelRatio(Math.min(devicePixelRatio||1,(navigator.hardwareConcurrency||8)<=4?1:1.5));R.setClearColor(0x000000,0);
 const cv=R.domElement;cv.id='sea';cv.setAttribute('aria-hidden','true');document.body.prepend(cv);
 const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(40,1,.1,200);C.position.z=18;
@@ -38,35 +41,55 @@ function sp3(){const g=new THREE.Group(),m=new THREE.MeshPhongMaterial({color:0x
   return g}
 const ZS=[.3,.4,.52,.66],MAKE=[sp0,sp1,sp2,sp3];
 
-/* ---------- five fish, each frozen inside a block of clear ice ----------
-   The ice is a thin see-through box with its edges drawn, never a white slab: the fish sits inside it and reads
-   through the ice. Every block is its own size, and the five start spread across the width in five bands so
-   they never begin piled on top of each other. */
-const ICE_N=5,cubes=[];
-const iceM=new THREE.MeshPhongMaterial({color:0xd8f0f6,specular:0xffffff,shininess:150,transparent:true,opacity:.22,depthWrite:false});
-const iceEdge=new THREE.LineBasicMaterial({color:0xc8ecf4,transparent:true,opacity:.5});
-const boxG=new THREE.BoxGeometry(1,1,1),edgeG=new THREE.EdgesGeometry(boxG);
-for(let i=0;i<ICE_N;i++){
-  const s=.85+Math.random()*.7;                      /* a different size for every block */
-  const g=new THREE.Group();
-  const body=new THREE.Mesh(boxG,iceM);body.scale.set(1.6*s,.98*s,1.1*s);g.add(body);
-  const ed=new THREE.LineSegments(edgeG,iceEdge);ed.scale.copy(body.scale);g.add(ed);
-  /* the fish, small and still: frozen, so it never wags its tail */
-  const f=MAKE[i%MAKE.length]();f.scale.setScalar(.3*s);f.position.set(0,0,.05);f.rotation.z=.07;f.rotation.y=.22;
-  g.add(f);S.add(g);
-  const band=(i+.5)/ICE_N*2-1;                       /* -0.8 … +0.8 across the screen */
-  cubes.push({g,s,f,
-    x:band*HW*.76+(Math.random()-.5)*HW*.14,
-    y:(Math.random()*2-1)*HH*.6,
-    z:-2.4+Math.random()*2.2,
-    vx:(Math.random()<.5?-1:1)*(.2+Math.random()*.35),
-    vy:(Math.random()-.5)*.22,
-    rx:(Math.random()-.5)*.26,rz:(Math.random()-.5)*.26,
-    ax:(Math.random()-.5)*.2,az:(Math.random()-.5)*.2,
-    seed:Math.random()*100});
+/* ---------- ice ----------
+   Every fish sits inside its own block of ice. The block is a child of the fish, so the fish and the ice
+   always move as one body: the fish can no longer swim out of it, and the block is what the pointer hits.
+   One block per species, built once and shared, sized to that species (BB is its half width, half height
+   and half depth in the fish's own units). The block fades in and out with the species as the sea gets deeper. */
+const ICE=new THREE.MeshPhongMaterial({color:0xdff3ff,emissive:0x6aa8c8,emissiveIntensity:.2,specular:0xffffff,shininess:240,
+  transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide});
+const EDGEL=new THREE.LineBasicMaterial({color:0xe8f8ff,transparent:true,opacity:.45});
+const BB=[[1.78,1.16,.92],[2.5,.9,.92],[1.56,1.78,.95],[1.4,1.86,1.55]];
+const BOX=BB.map(b=>new THREE.BoxGeometry(b[0]*2,b[1]*2,b[2]*2)),EDG=BOX.map(g=>new THREE.EdgesGeometry(g));
+/* the block's own frozen look: a paler core so the fish reads as locked inside, not floating in front */
+const COREM=new THREE.MeshBasicMaterial({color:0xeaf7ff,transparent:true,opacity:.1,depthWrite:false});
+const CORE=BB.map(b=>new THREE.BoxGeometry(b[0]*.88,b[1]*.88,b[2]*.88));
+const BUBM=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,depthWrite:false});
+const SNOWM=new THREE.MeshPhongMaterial({color:0xffffff,emissive:0xe6f4ff,emissiveIntensity:.5,shininess:60});
+
+/* ---------- five blocks, each a different size ---------- */
+const fish=[];
+for(let i=0;i<5;i++){
+  const g=new THREE.Group(),v=MAKE.map((f,si)=>{const x=f();g.add(x);x.scale.setScalar(.0001);
+    if(!XADM){
+      const ice=new THREE.Mesh(BOX[si],ICE);ice.renderOrder=4;ice.rotation.set(.3,0,.13);x.add(ice);
+      const ed=new THREE.LineSegments(EDG[si],EDGEL);ed.renderOrder=5;ed.rotation.set(.3,0,.13);x.add(ed);
+      const co=new THREE.Mesh(CORE[si],COREM);co.renderOrder=3;co.rotation.set(.3,0,.13);x.add(co);
+      x.userData.ice=ice;x.userData.ed=ed;x.userData.co=co;
+      /* three pockets of air caught in the ice, so the block reads as frozen water and not as a pane of glass */
+      for(let b=0;b<3;b++){const bub=new THREE.Mesh(sph,BUBM);
+        bub.scale.setScalar(.045+b*.018);bub.position.set((b-1)*BB[si][0]*.45,((b*7)%3-1)*BB[si][1]*.4,(b%2?.3:-.3));
+        bub.renderOrder=6;x.add(bub)}
+    }
+    return x});
+  const f={g,v,s:[1,0,0,0],k:.42+Math.random()*.58,seed:Math.random()*100,dir:Math.random()<.5?-1:1,sp:.9+Math.random()*1.1,
+    x:(Math.random()*2-1)*10,y:(Math.random()*2-1)*5,z:-3+Math.random()*5,vx:0,vy:0,y0:0,rot:0,spin:0,R:1};
+  /* a random place, but not on top of a block that is already there */
+  for(let t=0;t<30;t++){
+    let clash=false;
+    for(let q=0;q<fish.length;q++){
+      const o=fish[q];
+      if(Math.hypot(o.x-f.x,o.y-f.y)<2.4*(f.R+o.R)*.5){clash=true;break}
+    }
+    if(!clash)break;
+    f.x=(Math.random()*2-1)*10;f.y=(Math.random()*2-1)*5;
+  }
+  f.y0=f.y;f.vx=f.dir*f.sp*.35;g.rotation.y=f.dir>0?0:Math.PI;S.add(g);fish.push(f);
 }
 
-/* ---------- hook (small) ---------- */
+/* ---------- the hook, and the christmas tree hanging from it ----------
+   The tree hangs on the hook and the whole thing is one pendulum: angle, angular speed and angular
+   acceleration, driven by gravity, damped by the water, nudged by a light current and hit by the pointer. */
 const pivot=new THREE.Group(),hook=new THREE.Group();
 const steel=new THREE.MeshPhongMaterial({color:0xe8eeee,specular:0xffffff,shininess:120,emissive:0x1f3030});
 const pts=[[0,3.2,0],[0,.4,0],[0,-.8,0],[.35,-1.55,0],[1.1,-1.85,0],[1.75,-1.3,0],[1.7,-.5,0],[1.38,-.05,0]].map(p=>new THREE.Vector3(p[0],p[1],p[2]));
@@ -76,140 +99,248 @@ const ring=new THREE.Mesh(new THREE.TorusGeometry(.26,.07,10,24),steel);ring.pos
 hook.position.y=-3.45;pivot.add(hook);
 /* how much longer the rope gets when it hangs from the ads bar instead of the header */
 const ROPE=2.6;
-
-/* ---------- the Christmas tree (the Christmas build only) ----------
-   It hangs from the same line as the hook: a rope from the ceiling, then a small tree with three green tiers,
-   a warm star and a few baubles. It swings on its own rope, follows the pointer, sits on the opposite side of
-   the screen from the hook (so in Arabic, where the hook moves to the left, the tree moves to the right),
-   is a little smaller on the inner pages, and never reaches down over the headline. */
-let tree=null,tpivot=null,tline=null,TREESC=1;
-if(window.HOOK_XMAS){
-  tpivot=new THREE.Group();S.add(tpivot);
-  tline=mk(cyl,new THREE.MeshBasicMaterial({color:0xfffdef,transparent:true,opacity:.7}),[.022,80,.022],[0,40,0]);tpivot.add(tline);
-  tree=new THREE.Group();
-  const green=new THREE.MeshPhongMaterial({color:0x14795a,emissive:0x0b3f30,emissiveIntensity:.45,shininess:35});
-  const trunkM=new THREE.MeshPhongMaterial({color:0x6b4326,emissive:0x2a1a0e,emissiveIntensity:.3,shininess:20});
-  const gold=new THREE.MeshBasicMaterial({color:0xffd873});
-  const orn=new THREE.MeshPhongMaterial({color:0xfe502d,emissive:0xfe502d,emissiveIntensity:.55,shininess:80});
-  const cream=new THREE.MeshPhongMaterial({color:0xfffdef,emissive:0xfffdef,emissiveIntensity:.35,shininess:90});
-  tree.add(mk(cyl,trunkM,[.11,.42,.11],[0,-1.62,0]));
-  [[1.02,1.35,-.62],[.82,1.2,.22],[.6,1.05,.92]].forEach(function(t){tree.add(mk(cone,green,[t[0],t[1],t[0]],[0,t[2],0]))});
-  /* the star on the very top, with a soft glow behind it */
-  tree.add(mk(sph,gold,[.15,.15,.15],[0,1.62,0]));
-  tree.add(mk(sph,new THREE.MeshBasicMaterial({color:0xfff3c4,transparent:true,opacity:.28}),[.4,.4,.4],[0,1.62,0]));
-  /* baubles on the tiers, front and back so they read from any angle */
-  [[.62,-.42,.55],[-.55,-.28,.5],[.4,.05,.62],[-.35,.22,.5],[.22,.62,.42],[-.5,-.7,.4]].forEach(function(b,i){
-    const m=(i%2)?orn:cream;tree.add(mk(sph,m,[.11,.11,.11],[b[0],b[1],b[2]]));
-    tree.add(mk(sph,m,[.09,.09,.09],[b[0]*.8,b[1],-b[2]]));
-  });
-  /* the short rope from the ceiling down to the star, so the tree reads as hanging from the line */
-  tree.add(mk(cyl,new THREE.MeshBasicMaterial({color:0xfffdef,transparent:true,opacity:.75}),[.02,.62,.02],[0,1.98,0]));
-  tree.position.y=-1.32;
-  tpivot.add(tree);
-}
 const line=mk(cyl,new THREE.MeshBasicMaterial({color:0xfffdef,transparent:true,opacity:.7}),[.025,80,.025],[0,40,0]);pivot.add(line);
 S.add(pivot);
 
-/* ---------- pointer ---------- */
-let mx=1e3,my=1e3,nx=0,ny=0;
-/* how fast the pointer is going, in scene units a second: the push on a block of ice is that speed, so a slow
-   drag nudges it and a quick flick throws it across the water */
-const PV={x:0,y:0,ax:0,ay:0,t:0};
-addEventListener('pointermove',e=>{
-  const t=performance.now();
-  nx=e.clientX/innerWidth*2-1;ny=-(e.clientY/innerHeight*2-1);mx=nx*HW;my=ny*HH;
-  if(PV.t){const d=Math.max(.008,(t-PV.t)/1000);
-    const vx=(mx-PV.x)/d,vy=(my-PV.y)/d;
-    PV.ax=PV.ax*.4+vx*.6;PV.ay=PV.ay*.4+vy*.6}
-  PV.x=mx;PV.y=my;PV.t=t;
+/* the tree hangs on the hook on every page that draws the hook. The home page has the big empty hero, so
+   there it hangs low and full size; the other pages are full of copy and controls, so there it hangs from
+   the top corner and smaller, clear of the page's own content */
+const HOME=/\/$|\/index\.html$/.test(location.pathname);
+const TREE_ON=!XADM;
+const TREE=new THREE.Group();TREE.position.set(1.05,-1.92,0);TREE.scale.setScalar(1.5);TREE.visible=TREE_ON;if(TREE_ON)hook.add(TREE);
+/* ---------- the tree ----------
+   A conifer built from tiers of branches. Every tier is a cone with a needle texture plus a ring of needle
+   sprays around its rim, so the silhouette is ragged like a real tree instead of a smooth plastic cone.
+   The baubles are glass spheres with a metal cap and a highlight, the lights are bulbs with a glow sprite,
+   and a warm light sits inside the branches so the tiers shade into each other. It hangs on the hook and
+   swings with the pendulum. */
+function tex(draw,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
+const needle=tex((x,w,h)=>{
+  x.fillStyle='#0b5f39';x.fillRect(0,0,w,h);
+  for(let i=0;i<2600;i++){
+    const px=Math.random()*w,py=Math.random()*h,dir=Math.random()<.5?1:-1;
+    const a=dir*(.6+Math.random()*.9),g=60+Math.random()*120;
+    x.strokeStyle='rgba('+(8+Math.random()*34|0)+','+(g|0)+','+(38+Math.random()*54|0)+','+(.16+Math.random()*.6)+')';
+    x.lineWidth=.5+Math.random()*.9;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(a)*6,py+Math.sin(a)*6);x.stroke();
+  }
+},128,128);
+const glowT=tex((x,w,h)=>{const g=x.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
+  g.addColorStop(0,'rgba(255,246,220,1)');g.addColorStop(.3,'rgba(255,214,140,.6)');g.addColorStop(1,'rgba(255,190,90,0)');
+  x.fillStyle=g;x.fillRect(0,0,w,h)},64,64);
+const pine=(c,e)=>new THREE.MeshPhongMaterial({color:c,map:needle,bumpMap:needle,bumpScale:.05,emissive:e,
+  emissiveIntensity:.3,specular:0x3a7a56,shininess:22});
+const P1=pine(0x1f9c62,0x0a3d26),P2=pine(0x13764a,0x072c1c);
+const bark=new THREE.MeshPhongMaterial({color:0x5b3a24,emissive:0x1d1109,specular:0x120a05,shininess:8});
+const gold=new THREE.MeshPhongMaterial({color:0xffd166,emissive:0xffb703,emissiveIntensity:.75,specular:0xffffff,shininess:180});
+const metalM=new THREE.MeshPhongMaterial({color:0xd9c27a,emissive:0x2e230c,specular:0xffffff,shininess:200});
+const ballM=c=>new THREE.MeshPhongMaterial({color:c,emissive:c,emissiveIntensity:.18,specular:0xffffff,shininess:340});
+const BM=[ballM(0xd7263d),ballM(0xf2b21a),ballM(0x3f9fd6),ballM(0xfff3d6)];
+/* the cord the tree hangs by, and the star at its top */
+TREE.add(mk(cyl,new THREE.MeshBasicMaterial({color:0xfffdef,transparent:true,opacity:.75}),[.022,.55,.022],[0,-.27,0]));
+const star=new THREE.Mesh(new THREE.OctahedronGeometry(.3,0),gold);star.position.set(0,-.62,0);star.scale.set(1,.9,.5);TREE.add(star);
+const starGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowT,color:0xffe6a8,transparent:true,opacity:.75,depthWrite:false,blending:THREE.AdditiveBlending}));
+starGlow.position.set(0,-.62,0);starGlow.scale.setScalar(1.5);TREE.add(starGlow);
+/* five tiers of branches, top to bottom, then the trunk */
+const snowM=new THREE.MeshPhongMaterial({color:0xffffff,emissive:0xd8ecfa,emissiveIntensity:.35,specular:0xffffff,shininess:90});
+const TIERS=[[.48,.92,-1.02],[.66,.98,-1.55],[.84,1.02,-2.08],[1.02,1.06,-2.64],[1.2,1.1,-3.18]];
+TIERS.forEach((t,i)=>{
+  const c=new THREE.Mesh(new THREE.ConeGeometry(t[0],t[1],18,1),i%2?P2:P1);
+  c.position.y=t[2];c.rotation.y=i*.5;TREE.add(c);
+  /* the ragged edge: short needle sprays leaning out and down from the rim of every tier */
+  const n=9+i*3;
+  for(let k=0;k<n;k++){
+    const a=k/n*Math.PI*2+i*.7;
+    const sp=new THREE.Mesh(new THREE.ConeGeometry(.08,.62,5),i%2?P1:P2);
+    sp.position.set(Math.cos(a)*t[0]*.82,t[2]-t[1]*.28,Math.sin(a)*t[0]*.82);
+    sp.rotation.set(0,-a,-Math.PI*.66);TREE.add(sp);
+  }
+  /* a little snow caught on the outer branches */
+  const m=5+i*2;
+  for(let k=0;k<m;k++){const a=k/m*Math.PI*2+i*.9;
+    const sn=new THREE.Mesh(sph,snowM);sn.scale.set(.1+i*.012,.05+i*.006,.1+i*.012);
+    sn.position.set(Math.cos(a)*t[0]*.86,t[2]-t[1]*.34,Math.sin(a)*t[0]*.86);TREE.add(sn)}
 });
-document.addEventListener('pointerleave',()=>{mx=my=1e3});
-addEventListener('touchend',()=>{mx=my=1e3});
+TREE.add(mk(cyl,bark,[.12,.62,.12],[0,-3.5,0]));
+/* a warm light inside the branches, so the tiers shade into each other instead of reading flat */
+const treeLight=new THREE.PointLight(0xffd9a0,.85,7);treeLight.position.set(.25,-2.1,1.15);TREE.add(treeLight);
+/* baubles: glass sphere, metal cap, a highlight, hung by a thread */
+const BAUB=[];
+[[-.42,-1.35,.34,0],[.4,-1.5,-.3,1],[-.66,-2.2,.42,2],[.7,-2.3,-.35,0],[0,-2.62,.66,1],[-.9,-3.0,-.2,0],[.95,-3.05,.25,2],[.15,-3.3,-.6,1]]
+  .forEach(b=>{
+    const g2=new THREE.Group();g2.position.set(b[0],b[1],b[2]);TREE.add(g2);
+    const s=new THREE.Mesh(new THREE.SphereGeometry(.19,18,14),BM[b[3]]);g2.add(s);BAUB.push(s);
+    const cap=new THREE.Mesh(cyl,metalM);cap.scale.set(.075,.09,.075);cap.position.y=.19;g2.add(cap);
+    const hi=new THREE.Mesh(sph,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5}));
+    hi.scale.setScalar(.042);hi.position.set(-.075,.085,.14);g2.add(hi);
+    const str=new THREE.Mesh(cyl,new THREE.MeshBasicMaterial({color:0xfffdef,transparent:true,opacity:.28}));
+    str.scale.set(.006,.17,.006);str.position.y=.36;g2.add(str);
+  });
+/* the lights: a bulb with a soft glow around it, spiralling down the tree */
+const LIGHTS=[];
+for(let i=0;i<13;i++){
+  const a=i/13*Math.PI*2+i*.32,y=-1.15-i*.155,r=.48+i*.055;
+  const bulb=new THREE.Mesh(sph,new THREE.MeshBasicMaterial({color:i%3?0xffe6a8:0xfff2cc,transparent:true,opacity:.95}));
+  bulb.position.set(Math.cos(a)*r,y,Math.sin(a)*r);bulb.scale.setScalar(.048);TREE.add(bulb);LIGHTS.push(bulb);
+  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowT,color:i%3?0xffd98a:0xfff0c0,transparent:true,
+    opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending}));
+  gl.position.copy(bulb.position);gl.scale.setScalar(.34);TREE.add(gl);LIGHTS.push(gl);
+}
+
+/* ---------- pointer ----------
+   nx,ny are the pointer in screen fractions, mx,my the same point in the scene's units at z=0,
+   px,py the raw pixels (the tree is hit-tested in pixels), pvx,pvy how fast the pointer is moving. */
+let mx=1e3,my=1e3,nx=0,ny=0,px=1e3,py=1e3,pvx=0,pvy=0,pt=0,has=false;
+addEventListener('pointermove',e=>{
+  const now=performance.now(),dtm=Math.max(.008,Math.min(.25,(now-pt)/1000));pt=now;
+  nx=e.clientX/innerWidth*2-1;ny=-(e.clientY/innerHeight*2-1);
+  const wx=nx*HW,wy=ny*HH;
+  if(has){const ax=(wx-mx)/dtm,ay=(wy-my)/dtm;pvx+=(Math.max(-45,Math.min(45,ax))-pvx)*.55;pvy+=(Math.max(-45,Math.min(45,ay))-pvy)*.55}
+  else{pvx=pvy=0;has=true}
+  mx=wx;my=wy;px=e.clientX;py=e.clientY;
+},{passive:true});
+const away=()=>{mx=my=1e3;px=py=1e3;pvx=pvy=0;has=false};
+document.addEventListener('pointerleave',away);
+addEventListener('touchend',away);
+addEventListener('pointercancel',away);
 
 /* ---------- the ceiling ----------
    The sea starts at the bottom edge of the bar above it: the ads bar when he has it on, the header when he does
    not. The hook and the tree hang from that line, the fish turn back at it, and nothing at all is drawn above
    it, so nothing ever swims up behind the picture. */
 let CEILAD=0;      /* 1 while the ceiling is the ads bar, 0 when it is the header */
-const GAP=16;      /* px of clear water between the bar above and the first thing the sea draws */
 function ceilPx(){
   let t=0;CEILAD=0;
   const h=document.querySelector('header');
   if(h){const r=h.getBoundingClientRect();if(r.height)t=Math.min(innerHeight,r.bottom)}
   const a=document.getElementById('ads');
   if(a){const r=a.getBoundingClientRect();if(r.height){CEILAD=1;if(r.bottom>t)t=Math.min(innerHeight,r.bottom)}}
-  /* a small gap: the hook hangs from the sea's own edge, not from the header line itself, so its ring never
-     touches the bar (the header is see-through, and a ring right on the line reads as crossing it) */
-  return Math.max(0,Math.min(innerHeight-90,t+GAP));
+  return Math.max(0,Math.min(innerHeight-90,t));
 }
 
 /* ---------- loop ---------- */
 let last=performance.now(),raf=0,hx=HW*.62;
+/* pendulum state: th is the angle of the whole hanging line, thv how fast it is turning */
+let th=0,thv=0,THMAX=.42;
 function frame(now){
   const dt=reduce?0:Math.min(.05,(now-last)/1000),tm=now/1000;last=now;
   const D=window.DEPTH||0,zone=Math.min(3,Math.floor(D*4));
-  const narrow=C.aspect<.9,sc=narrow?.4:.5;
+  /* the whole sea is sized from the viewport, so the fish, the block and the tree keep the same
+     proportions at 390 as they do at 1440, and are re-measured on resize and on orientation change */
+  const VS=Math.max(.56,Math.min(1.25,Math.sqrt(innerWidth*innerHeight/(1440*900))));
+  const narrow=C.aspect<.9,KSC=VS;let sc=narrow?.4:.5;
   pivot.scale.setScalar(sc);
   /* where the sea starts: the bar's bottom edge in screen pixels, and the same line in scene units */
   const CEIL=ceilPx(),CH=CEIL/innerHeight,topY=HH*(1-CH*2);
-  /* with the ads bar on, the rope is longer and the hook hangs clearly lower under the picture. The bar is
-     measured every frame, so turning it off puts the hook back on its own rope at once, without a reload. */
+  /* the bar's own extra rope: longer line, hook lower, the tree hanging under it */
   const drop=CEILAD?ROPE:0;
   line.scale.y=80+drop;line.position.y=(80-drop)/2;hook.position.y=-3.45-drop;
-  /* the fish keep their own full-screen heights and are squeezed into the sea under the bar when they are
-     drawn, so the whole shoal fills that space instead of piling up against the picture. K is 1 with no bar. */
-  const K=(HH+topY)/(2*HH);
-  const tx=(document.documentElement.dir=='rtl'?-1:1)*HW*(narrow?.7:.62);hx+=(tx-hx)*(reduce?1:Math.min(1,dt*4));
-  /* the hook hangs from that edge, not from the middle of the screen: scroll and it goes with the bar */
-  pivot.position.set(hx,topY,0);
-  pivot.rotation.z=Math.sin(tm*.9)*.07;hook.rotation.y=Math.sin(tm*.6)*.9+nx*.35;hook.rotation.x=-ny*.12;
-  /* the tree: same ceiling, the other side of the screen, its own slow swing, smaller on the inner pages */
-  if(tpivot){
-    const inner=!/^\/-?\/?$/.test(location.pathname)&&location.pathname.indexOf('/-/')===0&&location.pathname!=='/-/';
-    TREESC=narrow?.46:(inner?.56:.8);
-    tpivot.position.set(-hx,topY,0);
-    tpivot.rotation.z=Math.sin(tm*.7+.8)*.045+nx*.02;
-    tree.scale.setScalar(TREESC);
-    tree.rotation.y=Math.sin(tm*.35)*.35+nx*.25;
-    tree.position.y=-1.32*TREESC;
-  }
-  /* the pointer speed dies away the moment the pointer stops moving */
-  if(now-PV.t>140){PV.ax*=.7;PV.ay*=.7}
-  const pmy=my>500?my:(HH-(my-topY)/K);
-  /* the ice blocks: a slow float of their own, a push from the pointer that is as hard as the pointer is fast,
-     a bounce off the top and the bottom, and a bounce plus a spin at the two sides. Nothing ever wraps around,
-     so a block never jumps from one side of the screen to the other. */
-  for(let ci=0;ci<cubes.length;ci++){
-    const c=cubes[ci];
-    c.vy+=Math.sin(tm*.5+c.seed)*.015*dt*60*.016;
-    const dx=c.x-mx,dy=c.y-pmy,d=Math.hypot(dx,dy),RAD=4.4+c.s;
-    if(d<RAD){
-      const near=1-d/RAD, psp=Math.min(16,Math.hypot(PV.ax,PV.ay));
-      const push=(2.2+psp*1.15)*near;
-      c.vx+=dx/(d||1)*push*dt;c.vy+=dy/(d||1)*push*dt;
-      c.az+=dx/(d||1)*push*dt*.5;c.ax-=dy/(d||1)*push*dt*.5;
+  /* on a phone the tree is smaller and hangs a little higher, so it sits above the headline instead of on it */
+  /* on a phone the tree is drawn bigger and hung lower, so it reads as a whole tree under the header instead of
+     a small piece of one: about a fifth of the screen width, and 50px lower down the page */
+  const narrowW=innerWidth<700;
+  const tsc=(HOME?1.5:.98)*Math.max(.72,Math.min(1,VS))*(narrowW?1.3:1);
+  if(Math.abs(TREE.scale.x-tsc)>.001)TREE.scale.setScalar(tsc);
+  /* the sea is only the part of the screen under the picture: if the hook, the rope and the tree do not fit in
+     it, the whole hanging thing is drawn smaller so that they do, and the tree is never cut by the bottom edge */
+  if(CEILAD){const need=(3.45+ROPE+1.92+3.5*tsc)*sc,fit=Math.max(.55,Math.min(1,(topY+HH)/need));
+    if(fit<1){sc*=fit;pivot.scale.setScalar(sc)}}
+  const CL=1.92+2.4*tsc+3.45+(narrowW?1.9:0),LEN=CL*sc;
+  /* the hook and the tree must never run past the side of the screen: the resting place is worked out
+     from how far the hook, the tree and the swing actually reach, so on a narrow screen it simply
+     stands further in instead of hanging off the edge. The swing itself is smaller on a phone. */
+  THMAX=narrow?.2:.42;
+  const reach=TREE_ON?(1.05+1.2*tsc)*sc:1.78*sc;
+  const swing=Math.sin(TREE_ON?THMAX:.07)*LEN;
+  const room=Math.max(0,HW-reach-swing-.14);
+  const tx=(document.documentElement.dir=='rtl'?-1:1)*Math.min(HW*(narrow?.74:.62),room);
+  hx+=(tx-hx)*(reduce?1:Math.min(1,dt*4));
+  /* the hook and the tree hang from the bottom edge of the bar above them: the ads bar on a page that has it,
+     the header on the pages without one, so the tree is always inside the sea and never behind the picture */
+  pivot.position.set(hx,HH*(1-CH*2),0);
+  hook.rotation.y=Math.sin(tm*.6)*.9+nx*.35;hook.rotation.x=-ny*.12;
+
+  /* the pendulum: gravity pulls it back to the middle, the water damps it, a slow current pushes it around */
+  let acc=-(9.8/LEN)*Math.sin(th)-1.15*thv+Math.sin(tm*.5)*.05+Math.sin(tm*1.17+2)*.025;
+  if(!TREE_ON)acc=0;
+  /* the pointer: it hits the tree, and how hard it hits is how fast the pointer is moving when it gets there */
+  if(has&&TREE_ON){
+    const swx=(px/innerWidth*2-1)*HW,swy=(.5-py/innerHeight)*2*HH;      /* pointer in scene units */
+    const cx=hx+Math.sin(th)*(CL+drop)*sc,cy=pivot.position.y-Math.cos(th)*(CL+drop)*sc;
+    const rx=(swx-cx)/(1.5*tsc*sc),ry=(swy-cy)/(2.6*tsc*sc),inside=rx*rx+ry*ry;
+    if(inside<1){
+      const push=(1-inside)*1.7;
+      acc+=pvx*push/(LEN*.9);
+      if(Math.abs(pvx)<.6)acc+=(swx-cx)*push*.9;
     }
-    /* a light shove apart, so two blocks never sit on top of each other */
-    for(let cj=ci+1;cj<cubes.length;cj++){
-      const o=cubes[cj],ox=c.x-o.x,oy=c.y-o.y,od=Math.hypot(ox,oy),md=1.5*(c.s+o.s);
-      if(od<md&&od>.001){const k=(1-od/md)*2.4*dt,ux=ox/od,uy=oy/od;
-        c.vx+=ux*k;c.vy+=uy*k;o.vx-=ux*k;o.vy-=uy*k}
-    }
-    const sp2=Math.hypot(c.vx,c.vy);if(sp2>7){c.vx*=7/sp2;c.vy*=7/sp2}
-    c.x+=c.vx*dt;c.y+=c.vy*dt;
-    const limX=Math.max(1.2,HW-1.35*c.s),limY=Math.max(1,HH-1.05*c.s);
-    if(c.x>limX){c.x=limX;c.vx=-Math.abs(c.vx)*.68;c.az+=1.8}
-    else if(c.x<-limX){c.x=-limX;c.vx=Math.abs(c.vx)*.68;c.az-=1.8}
-    if(c.y>limY){c.y=limY;c.vy=-Math.abs(c.vy)*.68;c.ax+=1.3}
-    else if(c.y<-limY){c.y=-limY;c.vy=Math.abs(c.vy)*.68;c.ax-=1.3}
-    /* the spin: a little friction, and a slow settle so the ice never tumbles forever */
-    const damp=1-Math.min(1,dt*.9);
-    c.ax*=damp;c.az*=damp;c.rx+=c.ax*dt;c.rz+=c.az*dt;
-    c.rx=Math.max(-.7,Math.min(.7,c.rx));c.rz=Math.max(-.7,Math.min(.7,c.rz));
-    c.g.position.set(c.x,topY-(HH-c.y)*K,c.z);
-    c.g.rotation.set(c.rx,Math.sin(tm*.3+c.seed)*.14,c.rz);
   }
-  /* nothing is drawn above the ceiling: the hook's line and anything that overshoots stay behind the bar */
+  thv+=acc*dt;th+=thv*dt;
+  if(th>THMAX){th=THMAX;thv=Math.min(0,thv)*.5}else if(th<-THMAX){th=-THMAX;thv=Math.max(0,thv)*.5}
+  pivot.rotation.z=TREE_ON?th:Math.sin(tm*.9)*.07;
+  /* the lights breathe and the star turns, both at a speed that does not depend on the screen */
+  for(let i=0;i<LIGHTS.length;i++)LIGHTS[i].material.opacity=.55+Math.sin(tm*2.1+i*.7)*.35;
+  star.rotation.y=tm*.9;
+
+  const T20=Math.tan(THREE.MathUtils.degToRad(20));
+  for(const f of fish){
+    /* a fish nearer the camera sees a smaller screen than one further away, so the wall it bounces off
+       is worked out from its own depth: nothing ever leaves the view, at any depth */
+    const hz=T20*(18-f.z),wz=hz*C.aspect,hzTop=hz*(1-CH*2);   /* the ceiling at this block's own depth */
+    f.v.forEach((v,i)=>{f.s[i]+=((i==zone?1:0)-f.s[i])*Math.min(1,dt*3);const k=f.s[i];
+      v.visible=k>.02;v.scale.setScalar(Math.max(.0001,ZS[i]*f.k*k*KSC))});
+    /* the block the pointer can hit: the one belonging to the species that is showing now */
+    f.R=Math.hypot(BB[zone][0],BB[zone][1])*ZS[zone]*f.k*.96*KSC;
+    /* ice floats: a very slow drift, and water drag that brings every push to a stop */
+    const drift=f.dir*.22;
+    f.vx+=(drift-f.vx)*Math.min(1,dt*.45);
+    f.vy+=((Math.cos(tm*.45+f.seed)*.18+(f.y0-f.y)*.04)-f.vy)*Math.min(1,dt*.5);
+    const pmx=nx*wz,pmy=hz-((ny*hz)-hzTop)/(1-CH),kv=wz/HW;
+    const dx=f.x-pmx,dy=f.y-pmy,d=Math.hypot(dx,dy);
+    /* how close the pointer is, in blocks: 0 means it is right on top of the centre */
+    const touching=has&&d<f.R*1.06;
+    const nearPtr=has&&d<f.R*3.2;
+    if(touching){
+      /* the direction away from the pointer. If the pointer sits exactly on the centre there is no
+         direction to take, so the block uses its own fixed angle instead of jumping anywhere */
+      let nx2,ny2;
+      if(d>.0004){nx2=dx/d;ny2=dy/d}else{const a=f.seed*2.399;nx2=Math.cos(a);ny2=Math.sin(a)}
+      /* it is eased out of the pointer a little at a time, never snapped: a snap is the teleport */
+      const pen=Math.max(0,f.R-d),step=Math.min(pen,f.R*.16);
+      f.x+=nx2*step;f.y+=ny2*step;
+      const pvx2=pvx*kv,pvy2=pvy*kv;
+      const closing=(f.vx-pvx2)*nx2+(f.vy-pvy2)*ny2;
+      if(closing<0){const j=Math.min(6,-1.25*closing);f.vx+=j*nx2;f.vy+=j*ny2;
+        const tang=(pvx2*-ny2+pvy2*nx2);f.spin+=tang*.05;
+        if(-closing>2)f.spin+=(Math.random()-.5)*1.2}
+      /* a resting pointer still leans on it, so a slow touch nudges instead of doing nothing */
+      f.vx+=nx2*.35;f.vy+=ny2*.35;
+    }
+    const sp=Math.hypot(f.vx,f.vy);if(sp>16){f.vx*=16/sp;f.vy*=16/sp}
+    if(Math.abs(f.vx)>2.4)f.dir=Math.sign(f.vx);
+    f.x+=f.vx*dt;f.y+=f.vy*dt;
+    f.rot+=f.spin*dt;f.spin*=Math.max(0,1-dt*1.4);
+    if(f.rot>.75){f.rot=.75;f.spin=-Math.abs(f.spin)*.4}else if(f.rot<-.75){f.rot=-.75;f.spin=Math.abs(f.spin)*.4}
+    /* left and right: it leaves one side and comes back on the other, it never bounces and never piles up */
+    const edge=f.R+1.2;
+    /* it only leaves one side and comes back on the other when nothing is holding it: wrapping a block
+       the pointer is touching is the other half of the teleport he saw */
+    if(!nearPtr){
+      if(f.x>wz+edge)f.x=-wz-edge;else if(f.x<-wz-edge)f.x=wz+edge;
+    }
+    /* top and bottom: it hits the wall and comes back, softer each time */
+    if(f.y>hz-f.R){f.y=hz-f.R;f.vy=-Math.abs(f.vy)*.62;f.spin+=f.vx*.02}
+    else if(f.y<-hz+f.R){f.y=-hz+f.R;f.vy=Math.abs(f.vy)*.62;f.spin-=f.vx*.02}
+    const ty=f.vx>=0?0:Math.PI;let dr=ty-f.g.rotation.y;if(dr>Math.PI)dr-=2*Math.PI;if(dr<-Math.PI)dr+=2*Math.PI;
+    f.g.rotation.y+=dr*Math.min(1,dt*7);
+    /* the block tips as it is pushed, on top of the slow tumble it already has */
+    f.g.rotation.z=Math.max(-.85,Math.min(.85,f.rot+Math.max(-.3,Math.min(.3,f.vy*.02*(f.vx>=0?1:-1)))));
+    /* the block floats wherever it likes, including behind the words: the page's text is drawn over it */
+    f.g.position.set(f.x,hzTop-(hz-f.y)*(1-CH),f.z);
+    const run=Math.min(2.5,sp/2+.6);
+    for(let i=0;i<3;i++){const tl=f.v[i].userData.tail;if(tl)tl.rotation.y=Math.sin(tm*7*run+f.seed)*.5}
+    const j=f.v[3];if(j.visible){j.scale.y=ZS[3]*f.k*f.s[3]*(1+Math.sin(tm*2+f.seed)*.12);j.userData.tent.forEach((p,n)=>p.rotation.z=Math.sin(tm*2+n+f.seed)*.25)}
+  }
+  /* nothing is drawn above the ceiling: the hook's line and any block that overshoots stay behind the bar */
   R.setScissorTest(true);R.setScissor(0,0,innerWidth,Math.max(0,innerHeight-CEIL));
   R.render(S,C);
   if(!reduce&&!document.hidden)raf=requestAnimationFrame(frame);
@@ -218,4 +349,6 @@ const kick=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){last=performance.now();kick()}});
 if(reduce){addEventListener('scroll',kick,{passive:true});addEventListener('resize',kick)}
 kick();
+/* the hero and the shop pages can be long: the tree keeps swinging while the page is open, but a hidden
+   tab is not redrawn, and a page that is scrolled far away from the top costs nothing extra */
 })();

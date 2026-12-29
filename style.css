@@ -1714,3 +1714,11 @@ html.adm[data-theme=dark] input[type=radio]:checked{border-color:var(--o);box-sh
   .hero{min-height:0;padding:14px 0 30px;align-items:start}
   .hero .pix{font-size:.9rem;letter-spacing:.04em;max-width:100%;overflow-wrap:anywhere}
 }
+
+/* ---------- the phone: the same headline as the computer ----------
+   The headline breaks after the same word on a phone as it does on the computer, and the full stop stays at the
+   end of the second line, so the two read as the same headline. The size follows the width of the screen the
+   way the computer's does, instead of the small fixed size it had. */
+@media(max-width:860px){
+  .hero h1{font-size:11vw;line-height:1.18}
+}
