@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr"><head><base href="/-/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ads | Hook</title><meta name="robots" content="noindex">
-<link rel="stylesheet" href="style.css?v=1.15"><link rel="canonical" href="https://hook-agency-eg.github.io/-/ads/"></head><body>
+<link rel="stylesheet" href="style.css?v=1.16"><link rel="canonical" href="https://hook-agency-eg.github.io/-/ads/"></head><body>
 <main>
 <section class="phero"><div class="wrap"><span class="script" data-ar="الإدارة">Admin</span><h1 data-ar="الإعلانات">Ads</h1>
 <p data-ar="البار اللي بيظهر تحت الهيدر. كل إعلان بصورة للكمبيوتر وصورة للموبايل، وبالترتيب اللي تحبه.">The bar under the header. Every ad has a picture for a computer and one for a phone, in the order you like.</p></div></section>
 <section style="padding-top:20px"><div class="wrap" id="dash"><p>...</p></div></section>
-</main><script src="config.js?v=1.15"></script><script src="seed.js?v=1.15"></script><script src="app.js?v=1.15"></script><script src="admin-ui.js?v=1.15"></script>
+</main><script src="config.js?v=1.16"></script><script src="seed.js?v=1.16"></script><script src="app.js?v=1.16"></script><script src="admin-ui.js?v=1.16"></script>
 <script>
 /* the editor itself lives in admin.js, which is loaded here only after the account and the numbers are ready:
    that is what used to throw "Cannot read properties of null (reading 'role')" */
@@ -38,7 +38,7 @@ adminPage('products.edit',body=>{
   const iv=setInterval(()=>{
     if(paint()){clearInterval(iv);return}
     if(++n>24){clearInterval(iv);
-      const sc=document.createElement('script');sc.src='admin.js?v=1.15';
+      const sc=document.createElement('script');sc.src='admin.js?v=1.16';
       sc.onload=()=>{if(!paint())fail()};sc.onerror=fail;document.head.appendChild(sc)}
   },250);
   /* the editor is put back only when it is missing from the page. A form that is already drawn is never
