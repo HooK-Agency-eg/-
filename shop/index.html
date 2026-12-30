@@ -56,9 +56,12 @@ function card(p,best,V,i){
   /* the card does not ask for the size or the material any more: the product page is where the customer
      picks them, sees the photo change and sees the price. A system sold both ways still asks buy or rent here. */
   const optsHTML=(sys&&p.license==='both'&&!out)?'<div class="optsel"><select data-opt="l" aria-label="'+t('Buy or rent','شراء أو إيجار')+'"><option value="buy">'+t('Buy','شراء')+' - '+fm(optPrice(p,'','buy'))+' '+cur()+'</option><option value="rent">'+t('Rent','إيجار')+' - '+fm(optPrice(p,'','rent'))+' '+cur()+' / '+perTxt(p)+'</option></select></div>':'';
+  /* the picture says what it is: the product's own section, then its name, so the alt reads
+     "Laptop stickers: <name>" for a sticker and "Prints: <name>" for a print. */
+  const altName=(catName('shop',p.cat)?catName('shop',p.cat)+': ':'')+L(p.name);
   return '<article class="card prod'+(on?' deal':'')+(out?' soldout':'')+(noP?' notavail':'')+'" data-k="products" data-id="'+esc(p.id)+'">'
    +(noP?'<span class="dbadge na">'+t('Not available','غير متاح')+'</span>':(on?'<span class="dbadge">-'+discPct(p)+'%</span>':''))+favBtn(p.id)
-   +(p.img?'<div class="pimg'+(isPortrait(p)&&pcardMat(p)?' pthas':'')+'" data-zoom="'+esc(p.img)+'" data-name="'+esc(L(p.name))+'" role="button" tabindex="0" aria-label="'+t('View the image','شوف الصورة')+'">'+(isPortrait(p)&&pcardMat(p)?pcardShot(p,V.w,i,V.b):'')+'<img src="'+esc(thumb(p.img,V.w))+'" alt="'+esc(L(p.name))+'" loading="'+(i<V.b?'eager':'lazy')+'"'+(i<4?' fetchpriority="high"':'')+' decoding="async" onload="imgDone(this)" onerror="imgDone(this)">'+wmHTML(DB.watermark)+'<span class="zhint">⤢</span></div>':'')
+   +(p.img?'<div class="pimg'+(isPortrait(p)&&pcardMat(p)?' pthas':'')+'" data-zoom="'+esc(p.img)+'" data-name="'+esc(L(p.name))+'" role="button" tabindex="0" aria-label="'+t('View the image','شوف الصورة')+': '+esc(L(p.name))+'">'+(isPortrait(p)&&pcardMat(p)?pcardShot(p,V.w,i,V.b):'')+'<img src="'+esc(thumb(p.img,V.w))+'" alt="'+esc(altName)+'" loading="'+(i<V.b?'eager':'lazy')+'"'+(i<4?' fetchpriority="high"':'')+' decoding="async" onload="imgDone(this)" onerror="imgDone(this)">'+wmHTML(DB.watermark)+'<span class="zhint">⤢</span></div>':'')
    +(course?'<span class="tag cbadge">'+t('Course','كورس')+'</span> ':'')+(best?'<span class="tag bbadge">'+t('Best seller','الأكثر مبيعاً')+'</span> ':'')+(label?'<span class="tag">'+esc(label)+'</span>':'')
    +'<h3><a href="'+purl(p)+'">'+esc(L(p.name))+'</a></h3>'+starsHTML(p)
    +(L(p.spec)?'<p class="spec">'+esc(L(p.spec))+'</p>':'')
