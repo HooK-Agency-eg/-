@@ -265,7 +265,7 @@ function frame(now){
   hx+=(tx-hx)*(reduce?1:Math.min(1,dt*4));
   /* the hook and the tree hang from the bottom edge of the bar above them: the ads bar on a page that has it,
      the header on the pages without one, so the tree is always inside the sea and never behind the picture */
-  pivot.position.set(hx,HH*(1-CH*2),0);
+  pivot.position.set(hx,HH*(1-CH*2)+(window.pageYOffset||document.documentElement.scrollTop||0)*(2*HH/innerHeight),0);/* the hook and the tree belong to the top of the page, not to the screen: they ride up with the scroll and leave the screen with the hero, while the sea and the fish stay behind the page */
   hook.rotation.y=Math.sin(tm*.6)*.9+nx*.35;hook.rotation.x=-ny*.12;
 
   /* the pendulum: gravity pulls it back to the middle, the water damps it, a slow current pushes it around */
