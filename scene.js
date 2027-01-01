@@ -43,7 +43,7 @@ const fish=[];
 for(let i=0;i<12;i++){
   const g=new THREE.Group(),v=MAKE.map(f=>{const x=f();g.add(x);x.scale.setScalar(.0001);return x});
   const f={g,v,s:[1,0,0,0],k:.85+Math.random()*.3,seed:Math.random()*100,dir:Math.random()<.5?-1:1,sp:.9+Math.random()*1.1,
-    x:(Math.random()*2-1)*10,y:(Math.random()*2-1)*5,z:-3+Math.random()*5,vx:0,vy:0,y0:0};
+    x:(Math.random()*2-1)*10,y:(Math.random()*2-1)*5,z:-3+Math.random()*5,vx:0,vy:0,y0:0,nr:5.2+Math.random()*1.6,fear:0};
   f.y0=f.y;f.vx=f.dir*f.sp;g.rotation.y=f.dir>0?0:Math.PI;S.add(g);fish.push(f);
 }
 
@@ -61,26 +61,23 @@ const line=mk(cyl,new THREE.MeshBasicMaterial({color:0xfffdef,transparent:true,o
 S.add(pivot);
 
 /* ---------- pointer ---------- */
-let mx=1e3,my=1e3,nx=0,ny=0;
-addEventListener('pointermove',e=>{nx=e.clientX/innerWidth*2-1;ny=-(e.clientY/innerHeight*2-1);mx=nx*HW;my=ny*HH});
-document.addEventListener('pointerleave',()=>{mx=my=1e3});
-addEventListener('touchend',()=>{mx=my=1e3});
+let mx=1e3,my=1e3,nx=0,ny=0,mouseOn=false;   /* a real cursor, not a finger: touch keeps the old behaviour exactly */
+addEventListener('pointermove',e=>{mouseOn=(e.pointerType||'mouse')!=='touch';nx=e.clientX/innerWidth*2-1;ny=-(e.clientY/innerHeight*2-1);mx=nx*HW;my=ny*HH});
+document.addEventListener('pointerleave',()=>{mx=my=1e3;mouseOn=false});
+addEventListener('touchend',()=>{mx=my=1e3;mouseOn=false});
 
 /* ---------- the ceiling ----------
    The sea starts at the bottom edge of the bar above it: the ads bar when he has it on, the header when he does
    not. The hook and the tree hang from that line, the fish turn back at it, and nothing at all is drawn above
    it, so nothing ever swims up behind the picture. */
 let CEILAD=0;      /* 1 while the ceiling is the ads bar, 0 when it is the header */
-const GAP=16;      /* px of clear water between the bar above and the first thing the sea draws */
 function ceilPx(){
   let t=0;CEILAD=0;
   const h=document.querySelector('header');
   if(h){const r=h.getBoundingClientRect();if(r.height)t=Math.min(innerHeight,r.bottom)}
   const a=document.getElementById('ads');
   if(a){const r=a.getBoundingClientRect();if(r.height){CEILAD=1;if(r.bottom>t)t=Math.min(innerHeight,r.bottom)}}
-  /* a small gap: the hook hangs from the sea's own edge, not from the header line itself, so its ring never
-     touches the bar (the header is see-through, and a ring right on the line reads as crossing it) */
-  return Math.max(0,Math.min(innerHeight-90,t+GAP));
+  return Math.max(0,Math.min(innerHeight-90,t));
 }
 
 /* ---------- loop ---------- */
@@ -113,6 +110,21 @@ function frame(now){
     const pmy=my>500?my:(HH-(my-topY)/K);
     const dx=f.x-mx,dy=f.y-pmy,d=Math.hypot(dx,dy);
     if(d<R2){const k=(1-d/R2)*34*dt;f.vx+=dx/(d||1)*k;f.vy+=dy/(d||1)*k}
+    /* ---------- the shoal keeps its distance from the cursor ----------
+       Each fish notices the cursor at its own radius (5.2 to 6.8, well outside R2) and, inside it,
+       steers away instead of being shoved: it turns toward the away direction at a limited rate and swims a
+       little faster than it cruises, never more than 3.2 above it. Fear rises quickly when the cursor comes
+       close and fades slowly once it is gone, so the fish eases back to its normal swim with no jump, no
+       shake and no panic dash. The R2 push above is untouched and still catches a cursor that lands on a
+       fish; the 9 speed cap below still applies. mouseOn keeps touch screens on exactly the old motion. */
+    let fear=0;
+    if(mouseOn&&d<f.nr)fear=1-d/f.nr;
+    f.fear+=(fear-f.fear)*Math.min(1,dt*(fear>f.fear?5:1.5));
+    if(f.fear>.01&&d>1e-3){
+      const want=cruise+3.2*f.fear,ux=dx/d,uy=dy/d,steer=Math.min(1,dt*(1.4+2.2*f.fear));
+      f.vx+=(ux*want-f.vx)*steer;
+      f.vy+=(uy*want-f.vy)*steer;
+    }
     const sp=Math.hypot(f.vx,f.vy);if(sp>9){f.vx*=9/sp;f.vy*=9/sp}
     if(Math.abs(f.vx)>3)f.dir=Math.sign(f.vx);
     f.x+=f.vx*dt;f.y+=f.vy*dt;
