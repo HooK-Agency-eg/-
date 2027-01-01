@@ -68,7 +68,7 @@ addEventListener('touchend',()=>{mx=my=1e3});
 
 /* ---------- the ceiling ----------
    The sea starts at the bottom edge of the bar above it: the ads bar when he has it on, the header when he does
-   not. The hook hangs from that line, the fish turn back at it, and nothing at all is drawn above
+   not. The hook and the tree hang from that line, the fish turn back at it, and nothing at all is drawn above
    it, so nothing ever swims up behind the picture. */
 let CEILAD=0;      /* 1 while the ceiling is the ads bar, 0 when it is the header */
 function ceilPx(){
@@ -98,7 +98,7 @@ function frame(now){
   const K=(HH+topY)/(2*HH);
   const tx=(document.documentElement.dir=='rtl'?-1:1)*HW*(narrow?.7:.62);hx+=(tx-hx)*(reduce?1:Math.min(1,dt*4));
   /* the hook hangs from that edge, not from the middle of the screen: scroll and it goes with the bar */
-  pivot.position.set(hx,topY+(window.pageYOffset||document.documentElement.scrollTop||0)*(2*HH/innerHeight),0);/* the hook belongs to the top of the page, not to the screen: it rides up with the scroll and leaves with the hero */
+  pivot.position.set(hx,topY,0);
   pivot.rotation.z=Math.sin(tm*.9)*.07;hook.rotation.y=Math.sin(tm*.6)*.9+nx*.35;hook.rotation.x=-ny*.12;
   const R2=3.3;
   for(const f of fish){
