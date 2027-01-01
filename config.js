@@ -10,4 +10,4 @@ window.HOOK_GOOGLE_ID='';
 window.HOOK_BOOK_API='';
 
 // The winter layer (snow, the frozen blocks in the sea). 1 = the Christmas build, 0 = the normal one.
-window.HOOK_XMAS=1;
+window.HOOK_XMAS=0;

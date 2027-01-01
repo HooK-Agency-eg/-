@@ -5,6 +5,9 @@ const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
 /* the admin screens keep the plain sea: no tree and no ice there. The snow is gated the same way in app.js,
    and the page name is checked too, so a panel page that has not put its script in yet is still caught. */
 const XADM=document.documentElement.classList.contains('adm')||!!document.querySelector('script[src*="admin-ui"]')||/(^|\/)(store|orders|dashboard|accounts|coupons|shipping|log|support|finance|stock|portrait|watermark|reviews|requests|storybook)\/?$/.test(location.pathname);
+/* the winter layer is the christmas build only: config.js sets window.HOOK_XMAS to 1 for that build
+   and 0 for the normal one, so the tree, the ice and the snow all come and go together. */
+const XMAS=window.HOOK_XMAS===1;
 R.setPixelRatio(Math.min(devicePixelRatio||1,(navigator.hardwareConcurrency||8)<=4?1:1.5));R.setClearColor(0x000000,0);
 const cv=R.domElement;cv.id='sea';cv.setAttribute('aria-hidden','true');document.body.prepend(cv);
 const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(40,1,.1,200);C.position.z=18;
@@ -61,7 +64,7 @@ const SNOWM=new THREE.MeshPhongMaterial({color:0xffffff,emissive:0xe6f4ff,emissi
 const fish=[];
 for(let i=0;i<5;i++){
   const g=new THREE.Group(),v=MAKE.map((f,si)=>{const x=f();g.add(x);x.scale.setScalar(.0001);
-    if(!XADM){
+    if(!XADM&&XMAS){
       const ice=new THREE.Mesh(BOX[si],ICE);ice.renderOrder=4;ice.rotation.set(.3,0,.13);x.add(ice);
       const ed=new THREE.LineSegments(EDG[si],EDGEL);ed.renderOrder=5;ed.rotation.set(.3,0,.13);x.add(ed);
       const co=new THREE.Mesh(CORE[si],COREM);co.renderOrder=3;co.rotation.set(.3,0,.13);x.add(co);
@@ -110,7 +113,7 @@ S.add(pivot);
    there it hangs low and full size; the other pages are full of copy and controls, so there it hangs from
    the top corner and smaller, clear of the page's own content */
 const HOME=/\/$|\/index\.html$/.test(location.pathname);
-const TREE_ON=!XADM;
+const TREE_ON=!XADM&&XMAS;
 const TREE=new THREE.Group();TREE.position.set(1.05,-1.92,0);TREE.scale.setScalar(1.5);TREE.visible=TREE_ON;if(TREE_ON)hook.add(TREE);
 /* ---------- the tree ----------
    A conifer built from tiers of branches. Every tier is a cone with a needle texture plus a ring of needle
