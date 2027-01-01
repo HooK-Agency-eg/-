@@ -47,8 +47,8 @@ for(let i=0;i<12;i++){
     /* every fish has its own brain: how far it notices the cursor, how long it takes to react, which way it
        breaks, how hard it turns and how fast it bolts. Fixed when the shoal is made, so the shoal never
        reacts as one animal. */
-    nr:4.6+Math.random()*3,dly:.04+Math.random()*.3,bias:(Math.random()*2-1)*.95,jit:0,
-    turn:1.1+Math.random()*1.5,boost:1.7+Math.random()*2.3,pace:1,fear:0,seen:0};
+    nr:4.6+Math.random()*3,dly:.02+Math.random()*.14,bias:(Math.random()*2-1)*.95,jit:0,
+    turn:(1.1+Math.random()*1.5)*1.3,boost:(1.7+Math.random()*2.3)*1.3,pace:1,fear:0,seen:0};
   f.y0=f.y;f.vx=f.dir*f.sp;g.rotation.y=f.dir>0?0:Math.PI;S.add(g);fish.push(f);
 }
 /* two quick fish and two lazy ones, picked once and kept for the whole session */
