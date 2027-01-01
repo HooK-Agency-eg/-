@@ -98,7 +98,7 @@ function frame(now){
   const K=(HH+topY)/(2*HH);
   const tx=(document.documentElement.dir=='rtl'?-1:1)*HW*(narrow?.7:.62);hx+=(tx-hx)*(reduce?1:Math.min(1,dt*4));
   /* the hook hangs from that edge, not from the middle of the screen: scroll and it goes with the bar */
-  pivot.position.set(hx,topY,0);
+  pivot.position.set(hx,topY+(window.pageYOffset||document.documentElement.scrollTop||0)*(2*HH/innerHeight),0);/* the hook belongs to the top of the page, not to the screen: it rides up with the scroll and leaves with the hero */
   pivot.rotation.z=Math.sin(tm*.9)*.07;hook.rotation.y=Math.sin(tm*.6)*.9+nx*.35;hook.rotation.x=-ny*.12;
   const R2=3.3;
   for(const f of fish){
