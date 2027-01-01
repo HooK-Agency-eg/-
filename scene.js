@@ -146,8 +146,6 @@ function frame(now){
     biter=i;fish[i].bite=1;fish[i].lunge=1.1;biteT0=nowS;dragD=0;pmx=mx;pmy0=my;
     gripLeft=3+Math.random()*7;
   }
-  /* TEMPORARY probe, removed in the next publish: marks the page while a fish is attached so a screenshot can be timed to the bite */
-  {const bp=biter>=0?'1':'';if(document.documentElement.dataset.bite!==bp)document.documentElement.dataset.bite=bp}
   for(const f of fish){
     f.v.forEach((v,i)=>{f.s[i]+=((i==zone?1:0)-f.s[i])*Math.min(1,dt*3);const k=f.s[i];v.visible=k>.02;v.scale.setScalar(Math.max(.0001,ZS[i]*f.k*k*(f.lunge||1)))});
     const cruise=f.sp*(zone==3?.45:zone==2?.8:1)*f.pace;
