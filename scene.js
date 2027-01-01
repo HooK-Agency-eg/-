@@ -254,9 +254,9 @@ function frame(now){
   if(Math.abs(TREE.scale.x-tsc)>.001)TREE.scale.setScalar(tsc);
   /* the sea is only the part of the screen under the picture: if the hook, the rope and the tree do not fit in
      it, the whole hanging thing is drawn smaller so that they do, and the tree is never cut by the bottom edge */
-  if(CEILAD){const need=(3.45+ROPE+1.92+3.5*tsc)*sc,fit=Math.max(.55,Math.min(1,(topY+HH)/need));
+  if(CEILAD&&XMAS){const need=(3.45+ROPE+1.92+3.5*tsc)*sc,fit=Math.max(.55,Math.min(1,(topY+HH)/need));
     if(fit<1){sc*=fit;pivot.scale.setScalar(sc)}}
-  const CL=1.92+2.4*tsc+3.45+(narrowW?1.9:0),LEN=CL*sc;
+  const CL=1.92+(TREE_ON?2.4*tsc:0)+3.45+(narrowW?1.9:0),LEN=CL*sc;
   /* the hook and the tree must never run past the side of the screen: the resting place is worked out
      from how far the hook, the tree and the swing actually reach, so on a narrow screen it simply
      stands further in instead of hanging off the edge. The swing itself is smaller on a phone. */
