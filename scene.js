@@ -43,9 +43,18 @@ const fish=[];
 for(let i=0;i<12;i++){
   const g=new THREE.Group(),v=MAKE.map(f=>{const x=f();g.add(x);x.scale.setScalar(.0001);return x});
   const f={g,v,s:[1,0,0,0],k:.85+Math.random()*.3,seed:Math.random()*100,dir:Math.random()<.5?-1:1,sp:.9+Math.random()*1.1,
-    x:(Math.random()*2-1)*10,y:(Math.random()*2-1)*5,z:-3+Math.random()*5,vx:0,vy:0,y0:0,nr:5.2+Math.random()*1.6,fear:0};
+    x:(Math.random()*2-1)*10,y:(Math.random()*2-1)*5,z:-3+Math.random()*5,vx:0,vy:0,y0:0,
+    /* every fish has its own brain: how far it notices the cursor, how long it takes to react, which way it
+       breaks, how hard it turns and how fast it bolts. Fixed when the shoal is made, so the shoal never
+       reacts as one animal. */
+    nr:4.6+Math.random()*3,dly:.04+Math.random()*.3,bias:(Math.random()*2-1)*.95,jit:0,
+    turn:1.1+Math.random()*1.5,boost:1.7+Math.random()*2.3,pace:1,fear:0,seen:0};
   f.y0=f.y;f.vx=f.dir*f.sp;g.rotation.y=f.dir>0?0:Math.PI;S.add(g);fish.push(f);
 }
+/* two quick fish and two lazy ones, picked once and kept for the whole session */
+{const order=fish.map((f,i)=>i).sort(()=>Math.random()-.5);
+ order.slice(0,2).forEach(i=>{const f=fish[i];f.pace=1.35;f.turn*=1.6;f.boost*=1.3;f.nr+=.6});
+ order.slice(2,4).forEach(i=>{const f=fish[i];f.pace=.62;f.turn*=.55;f.boost*=.5;f.nr-=.5})}
 
 /* ---------- hook (small) ---------- */
 const pivot=new THREE.Group(),hook=new THREE.Group();
@@ -103,27 +112,36 @@ function frame(now){
   const R2=3.3;
   for(const f of fish){
     f.v.forEach((v,i)=>{f.s[i]+=((i==zone?1:0)-f.s[i])*Math.min(1,dt*3);const k=f.s[i];v.visible=k>.02;v.scale.setScalar(Math.max(.0001,ZS[i]*f.k*k))});
-    const cruise=f.sp*(zone==3?.45:zone==2?.8:1);
+    const cruise=f.sp*(zone==3?.45:zone==2?.8:1)*f.pace;
     f.vx+=(f.dir*cruise-f.vx)*Math.min(1,dt*.8);
     f.vy+=((Math.cos(tm*.7+f.seed)*.5+(f.y0-f.y)*.3)-f.vy)*Math.min(1,dt*1.2);
     /* the pointer, put back into the fish's own coordinates so a touch still lands on the fish */
     const pmy=my>500?my:(HH-(my-topY)/K);
     const dx=f.x-mx,dy=f.y-pmy,d=Math.hypot(dx,dy);
+    /* the same cursor, but at the height it is really drawn at: the fish are squeezed under the bar by K, so
+       the flee below has to undo that squeeze the other way round or it would look for the cursor in the
+       wrong half of the screen */
+    const fmy=my>500?my:(HH+(my-topY)/K),fdx=f.x-mx,fdy=f.y-fmy,fd=Math.hypot(fdx,fdy);
     if(d<R2){const k=(1-d/R2)*34*dt;f.vx+=dx/(d||1)*k;f.vy+=dy/(d||1)*k}
-    /* ---------- the shoal keeps its distance from the cursor ----------
-       Each fish notices the cursor at its own radius (5.2 to 6.8, well outside R2) and, inside it,
-       steers away instead of being shoved: it turns toward the away direction at a limited rate and swims a
-       little faster than it cruises, never more than 3.2 above it. Fear rises quickly when the cursor comes
-       close and fades slowly once it is gone, so the fish eases back to its normal swim with no jump, no
-       shake and no panic dash. The R2 push above is untouched and still catches a cursor that lands on a
-       fish; the 9 speed cap below still applies. mouseOn keeps touch screens on exactly the old motion. */
-    let fear=0;
-    if(mouseOn&&d<f.nr)fear=1-d/f.nr;
-    f.fear+=(fear-f.fear)*Math.min(1,dt*(fear>f.fear?5:1.5));
-    if(f.fear>.01&&d>1e-3){
-      const want=cruise+3.2*f.fear,ux=dx/d,uy=dy/d,steer=Math.min(1,dt*(1.4+2.2*f.fear));
-      f.vx+=(ux*want-f.vx)*steer;
-      f.vy+=(uy*want-f.vy)*steer;
+    /* ---------- every fish keeps its distance from the cursor, in its own way ----------
+       Each one notices the cursor at its own radius (4.6 to 7.6, well outside R2) and after its own short
+       pause, so the shoal never turns as one animal. Inside its radius it steers instead of being shoved:
+       the away direction turned by its own fixed bias plus a small random kick picked at each startle, at its
+       own turn rate and its own speed boost. Two fish are quick, two are lazy, the rest in between, all fixed
+       for the session. Fear rises quickly when the cursor comes close and fades slowly once it is gone, so a
+       fish eases back to its normal swim with no jump, no shake and no panic dash. The R2 push above is
+       untouched and still catches a cursor that lands on a fish; the 9 speed cap below still applies.
+       mouseOn keeps touch screens on exactly the old motion. */
+    const near=mouseOn&&fd<f.nr;
+    f.seen=near?f.seen+dt:0;
+    const scare=near&&f.seen>=f.dly?1-fd/f.nr:0;
+    if(scare>0&&f.fear<.06)f.jit=(Math.random()*2-1)*.55;   /* a fresh break angle each time it is startled */
+    f.fear+=(scare-f.fear)*Math.min(1,dt*(scare>f.fear?5:1.5));
+    if(f.fear>.01&&fd>1e-3){
+      const a=Math.atan2(fdy,fdx)+f.bias+f.jit,ux=Math.cos(a),uy=Math.sin(a);
+      const sp2=cruise+f.boost*f.fear,steer=Math.min(1,dt*f.turn*(1.2+f.fear));
+      f.vx+=(ux*sp2-f.vx)*steer;
+      f.vy+=(uy*sp2-f.vy)*steer;
     }
     const sp=Math.hypot(f.vx,f.vy);if(sp>9){f.vx*=9/sp;f.vy*=9/sp}
     if(Math.abs(f.vx)>3)f.dir=Math.sign(f.vx);
