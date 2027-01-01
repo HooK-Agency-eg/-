@@ -71,9 +71,17 @@ S.add(pivot);
 
 /* ---------- pointer ---------- */
 let mx=1e3,my=1e3,nx=0,ny=0,mouseOn=false;   /* a real cursor, not a finger: touch keeps the old behaviour exactly */
-addEventListener('pointermove',e=>{mouseOn=(e.pointerType||'mouse')!=='touch';nx=e.clientX/innerWidth*2-1;ny=-(e.clientY/innerHeight*2-1);mx=nx*HW;my=ny*HH});
-document.addEventListener('pointerleave',()=>{mx=my=1e3;mouseOn=false});
-addEventListener('touchend',()=>{mx=my=1e3;mouseOn=false});
+/* the bite: one fish at a time, only for a cursor that has gone still, and never the same fish twice running */
+let biter=-1,lastBiter=-1,biteT0=0,gripLeft=0,nextBite=0,nextBiteSet=0,dragD=0,pmx=1e3,pmy0=1e3,idleSince=performance.now();
+function letgo(flip){
+  if(biter<0)return;const f=fish[biter];
+  f.bite=0;f.lunge=1;
+  if(flip){f.vx=-f.vx*1.05+(Math.random()*2-1)*1.4;f.vy=Math.abs(f.vy)*.5+1.1;f.fear=.45}
+  lastBiter=biter;biter=-1;dragD=0;nextBite=performance.now()/1000+40+Math.random()*25;
+}
+addEventListener('pointermove',e=>{mouseOn=(e.pointerType||'mouse')!=='touch';nx=e.clientX/innerWidth*2-1;ny=-(e.clientY/innerHeight*2-1);mx=nx*HW;my=ny*HH;if(mouseOn)idleSince=performance.now()});
+document.addEventListener('pointerleave',()=>{mx=my=1e3;mouseOn=false;letgo(true)});
+addEventListener('touchend',()=>{mx=my=1e3;mouseOn=false;letgo(true)});
 
 /* ---------- the ceiling ----------
    The sea starts at the bottom edge of the bar above it: the ads bar when he has it on, the header when he does
@@ -101,7 +109,9 @@ function frame(now){
   /* with the ads bar on, the rope is longer and the hook hangs clearly lower under the picture. The bar is
      measured every frame, so turning it off puts the hook back on its own rope at once, without a reload. */
   const drop=CEILAD?ROPE:0;
-  line.scale.y=80+drop;line.position.y=(80-drop)/2;hook.position.y=-3.45-drop;
+  /* a biting fish tugs the hook line while it hangs on */
+  const tug=biter<0?0:.18*Math.sin(tm*15)+((fish[biter]&&fish[biter].bite===2)?.1*Math.sin(tm*27):0);
+  line.scale.y=80+drop+tug;line.position.y=(80-drop-tug)/2;hook.position.y=-3.45-drop-tug*1.3;
   /* the fish keep their own full-screen heights and are squeezed into the sea under the bar when they are
      drawn, so the whole shoal fills that space instead of piling up against the picture. K is 1 with no bar. */
   const K=(HH+topY)/(2*HH);
@@ -110,18 +120,59 @@ function frame(now){
   pivot.position.set(hx,topY,0);
   pivot.rotation.z=Math.sin(tm*.9)*.07;hook.rotation.y=Math.sin(tm*.6)*.9+nx*.35;hook.rotation.x=-ny*.12;
   const R2=3.3;
+  /* ---------- one bite at a time ----------
+     A fish only goes for the cursor when the cursor has gone still (4.5 s without a move) and the shoal has had
+     its quiet gap (40 to 65 s, and never while another bite is running). It leaves the shoal, charges, snaps and
+     hangs on: dragged along while the cursor moves, struggling and tugging the hook line, and it slips free at a
+     random moment (3 to 10 s of struggle, quicker the more it has been dragged). Touch screens never bite:
+     there is no cursor there. */
+  const nowS=now/1000,fmyP=my>500?my:(HH+(my-topY)/K);
+  if(!nextBiteSet){nextBiteSet=1;nextBite=nowS+12+Math.random()*8}
+  if(biter>=0){
+    dragD+=Math.hypot(mx-pmx,my-pmy0);pmx=mx;pmy0=my;
+    gripLeft-=dt*(1+dragD*.35);
+    const b=fish[biter];
+    if(!mouseOn||my>500||gripLeft<=0)letgo(true);
+    else if(b.bite===1){
+      const ax=mx-b.x,ay=fmyP-b.y,ad=Math.hypot(ax,ay);
+      b.vx+=(ax/(ad||1)*7.5-b.vx)*Math.min(1,dt*5);
+      b.vy+=(ay/(ad||1)*7.5-b.vy)*Math.min(1,dt*5);
+      if(ad<.55){b.bite=2;b.lunge=1.18;dragD=0;pmx=mx;pmy0=my}
+      else if(nowS-biteT0>2.4)letgo(false);
+    }
+  }else if(mouseOn&&my<topY&&(now-idleSince)/1000>4.5&&nowS>=nextBite){
+    let i=Math.floor(Math.random()*fish.length);
+    if(i===lastBiter)i=(i+1+Math.floor(Math.random()*(fish.length-1)))%fish.length;
+    biter=i;fish[i].bite=1;fish[i].lunge=1.1;biteT0=nowS;dragD=0;pmx=mx;pmy0=my;
+    gripLeft=3+Math.random()*7;
+  }
   for(const f of fish){
-    f.v.forEach((v,i)=>{f.s[i]+=((i==zone?1:0)-f.s[i])*Math.min(1,dt*3);const k=f.s[i];v.visible=k>.02;v.scale.setScalar(Math.max(.0001,ZS[i]*f.k*k))});
+    f.v.forEach((v,i)=>{f.s[i]+=((i==zone?1:0)-f.s[i])*Math.min(1,dt*3);const k=f.s[i];v.visible=k>.02;v.scale.setScalar(Math.max(.0001,ZS[i]*f.k*k*(f.lunge||1)))});
     const cruise=f.sp*(zone==3?.45:zone==2?.8:1)*f.pace;
     f.vx+=(f.dir*cruise-f.vx)*Math.min(1,dt*.8);
     f.vy+=((Math.cos(tm*.7+f.seed)*.5+(f.y0-f.y)*.3)-f.vy)*Math.min(1,dt*1.2);
     /* the pointer, put back into the fish's own coordinates so a touch still lands on the fish */
+    if(f.bite>0){
+      if(f.bite===2){
+        /* hung on: springs toward the cursor, hangs a little behind it, and struggles against the pull */
+        const tx=mx-(mx>=f.x?.55:-.55),ty=fmyP-.3;
+        f.vx+=((tx-f.x)*16-f.vx*4.5)*dt+Math.sin(tm*23+f.seed)*7*dt;
+        f.vy+=((ty-f.y)*16-f.vy*4.5)*dt+Math.cos(tm*19+f.seed)*7*dt;
+      }
+      const bs=Math.hypot(f.vx,f.vy);if(bs>9){f.vx*=9/bs;f.vy*=9/bs}
+      f.x+=f.vx*dt;f.y+=f.vy*dt;
+      f.g.position.set(f.x,topY-(HH-f.y)*K,f.z);
+      f.g.rotation.y=mx>=f.x?0:Math.PI;
+      f.g.rotation.z=Math.sin(tm*17+f.seed)*.28+Math.max(-.6,Math.min(.6,(f.y-fmyP)*.12));
+      for(let i=0;i<3;i++){const tl=f.v[i].userData.tail;if(tl)tl.rotation.y=Math.sin(tm*22+f.seed)*.8}
+      continue;
+    }
     const pmy=my>500?my:(HH-(my-topY)/K);
     const dx=f.x-mx,dy=f.y-pmy,d=Math.hypot(dx,dy);
     /* the same cursor, but at the height it is really drawn at: the fish are squeezed under the bar by K, so
        the flee below has to undo that squeeze the other way round or it would look for the cursor in the
        wrong half of the screen */
-    const fmy=my>500?my:(HH+(my-topY)/K),fdx=f.x-mx,fdy=f.y-fmy,fd=Math.hypot(fdx,fdy);
+    const fdx=f.x-mx,fdy=f.y-fmyP,fd=Math.hypot(fdx,fdy);
     if(d<R2){const k=(1-d/R2)*34*dt;f.vx+=dx/(d||1)*k;f.vy+=dy/(d||1)*k}
     /* ---------- every fish keeps its distance from the cursor, in its own way ----------
        Each one notices the cursor at its own radius (4.6 to 7.6, well outside R2) and after its own short
